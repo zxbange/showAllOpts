@@ -24,6 +24,15 @@ ORDINARY_A_SHARE = {
 # Original 601211 holders did not exchange or multiply their existing shares.
 # The 0.62 exchange ratio applies only to former 600837 holders, not this DPS.
 UNCHANGED_SHARE_UNIT = {
+    # Restricted-stock vesting and option exercise issue new shares, rather
+    # than multiplying existing holdings. SZSE 2025-074 discloses 1,650,424
+    # vested shares; HKEX form DA20250918E00458 verifies Sept 15 A-share count.
+    ('300750.SZ', '2025-09-15', '其他变动原因,自主行权'): {
+        'total_shares': '4561508951',
+        'previous_total_shares': '4559858525',
+        'document': 'https://disc.static.szse.cn/download/disc/disk03/finalpage/2025-09-12/f7c62864-2b61-4822-8ee2-4b9b3e868b15.PDF',
+        'supplement': 'https://di.hkex.com.hk/di/NSForm3A.aspx?fn=DA20250918E00458&lang=EN&sid=502356',
+    },
     ('601211.SH', '2025-03-14', '吸收合并'): {
         'total_shares': '17629708696',
         'document': 'https://static.cninfo.com.cn/finalpage/2025-03-17/1222816248.PDF',
