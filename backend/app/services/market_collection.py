@@ -33,7 +33,11 @@ from app.services.collection_calendar import (
 from app.services.collection_errors import safe_error as public_error
 from app.services.collection_lifecycle import start_worker, try_lease
 from app.services.collection_notifications import emit_collection_result
-from app.services.collection_outcomes import outcome_history, record_outcome, recover_publication_outcome
+from app.services.collection_outcomes import (
+    outcome_history,
+    record_outcome,
+    recover_publication_outcome,
+)
 from app.services.etf_configuration import ConfigurationFailure, reconcile_system_ledger
 from app.services.growth_dividend_source import fetch_calendar
 from app.services.holdings_calendar import trading_day
