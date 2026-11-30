@@ -113,7 +113,7 @@ def validate_source_coverage(
     )
 
 
-def validate_local_coverage(connection: Connection, expected: Iterable[ETFKey]) -> None:
+def missing_local_coverage(connection: Connection, expected: Iterable[ETFKey]) -> set[ETFKey]:
     # Validate the actual unpublished immutable file, not merely the returned
     # row count or MAX(date). This stays local and uses the existing PK.
     missing = set(expected)
@@ -127,4 +127,8 @@ def validate_local_coverage(connection: Connection, expected: Iterable[ETFKey]) 
                 )
             )
             missing.difference_update((kind, code, day) for code, day in found)
-    _missing_coverage(missing)
+    return missing
+
+
+def validate_local_coverage(connection: Connection, expected: Iterable[ETFKey]) -> None:
+    _missing_coverage(missing_local_coverage(connection, expected))

@@ -1548,3 +1548,63 @@ def test_etf_projected_shared_connection_failure_keeps_code_and_timeout_without_
     assert details['mysql_errno'] == 2013
     assert 'stage=mysql_connect' in caplog.text
     assert 'safe generic error' not in caplog.text
+
+
+def test_recent_five_day_check_isolated_repair_one_day(tmp_path, monkeypatch):
+    # Current day publication/notification completes before historical network I/O.
+    from app.services import collection_notifications
+    monkeypatch.setattr(collection_notifications, 'enabled', lambda *_: True)
+    reports = []
+    expected_calls = []
+    # Nov 6 is Friday; exactly the five verified sessions are Nov 2..6.
+    gap = ('shares', '510300.XSHG', date(2026, 11, 3))
+    another = ('prices', '159919.XSHE', date(2026, 11, 5))
+    isolated = ('shares', '159919.XSHE', date(2026, 11, 2))
+    def reader(expected):
+        expected_calls.append(expected)
+        return {gap, another, isolated} & expected
+    w, source, _ = worker(tmp_path, refresh=lambda **_: True, recent_gap_reader=reader)
+    w._notify_terminal = lambda *args, **kwargs: reports.append((args, kwargs))
+    with w.connect() as db:
+        db.execute('INSERT INTO observations VALUES (?,?,?,?,?)',
+                   (isolated[0], isolated[1], isolated[2].isoformat(), 'manual_only', 0))
+    assert w.tick(EVENING)
+    assert len(expected_calls) == 1
+    assert len(expected_calls[0]) == 20
+    assert {day for _, _, day in expected_calls[0]} == {date(2026, 11, n) for n in range(2, 7)}
+    assert all(day == DAY for day, *_ in source.calls)
+    assert reports[0][0][1] == 'complete'
+    assert any('最近 5 个交易日缓存缺 3 项' in line for line in reports[0][1]['summary'])
+    assert not w.tick(EVENING + timedelta(minutes=1))
+    assert source.calls[-1][0] == gap[2]
+    assert len(source.writes) == 2
+    assert len(reports) == 1
+    assert not w.tick(EVENING + timedelta(minutes=2))
+    assert len(source.writes) == 2
+    with w.connect() as db:
+        assert db.execute('SELECT status FROM slots').fetchone()[0] == 'complete'
+
+
+def test_recent_cache_check_failure_does_not_fail_daily_collection(tmp_path):
+    def reader(_):
+        raise RuntimeError('cache unavailable')
+    w, source, _ = worker(tmp_path, refresh=lambda **_: True, recent_gap_reader=reader)
+    assert w.tick(EVENING)
+    assert not w.tick(EVENING + timedelta(minutes=1))
+    assert len(source.writes) == 1
+    with w.connect() as db:
+        assert db.execute('SELECT status FROM slots').fetchone()[0] == 'complete'
+
+
+def test_recent_repair_source_failure_keeps_daily_success(tmp_path):
+    gap = ('shares', '510300.XSHG', date(2026, 11, 3))
+    w, source, _ = worker(tmp_path, refresh=lambda **_: True, recent_gap_reader=lambda _: {gap})
+    assert w.tick(EVENING)
+    source.failure = True
+    assert not w.tick(EVENING + timedelta(minutes=1))
+    called = len(source.calls)
+    assert not w.tick(EVENING + timedelta(minutes=2))
+    assert len(source.calls) == called
+    with w.connect() as db:
+        assert db.execute('SELECT status FROM slots').fetchone()[0] == 'complete'
+        assert db.execute('SELECT status FROM run_history').fetchone()[0] == 'complete'

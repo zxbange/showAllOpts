@@ -513,3 +513,16 @@ def test_cli_etf_uses_api_namespace_verifies_existing_pending_and_exit_status(
         assert local.get(ETFShare, (code, target)).shares == 12
     assert all(accesses)
     api_cache.source.dispose()
+
+
+def test_recent_gap_reader_uses_only_published_snapshot(tmp_path, monkeypatch):
+    case = SourceFixture(tmp_path, monkeypatch, manual=True)
+    code = '510300.XSHG'
+    case.seed_share(code, HISTORY, 12345)
+    assert case.cache.publish_etf_collection().successful
+    expected = {('shares', code, HISTORY), ('prices', code, HISTORY)}
+    # The check uses the same read-only local file as the API, not the remote engine.
+    monkeypatch.setattr(case.cache, 'copy_module', lambda *_: pytest.fail('not a refresh'))
+    assert case.cache.etf_recent_gaps(expected) == {('prices', code, HISTORY)}
+    case.cache.settings.cache_enabled = False
+    assert case.cache.etf_recent_gaps(expected) is None

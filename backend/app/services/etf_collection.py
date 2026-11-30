@@ -212,10 +212,11 @@ def collector_module():
 class ETFCollection:
     def __init__(self, settings, refresh=None, *, collector=None, engine_factory=create_engine,
                  client_factory=None, clock=None, remote_worker=None, tick_gate=None,
-                 cache_publisher=None, cache_verifier=None):
+                 cache_publisher=None, cache_verifier=None, recent_gap_reader=None):
         self.settings, self.refresh = settings, refresh
         self.cache_publisher = cache_publisher
         self.cache_verifier = cache_verifier
+        self.recent_gap_reader = recent_gap_reader
         self.collector, self.engine_factory = collector, engine_factory
         self.client_factory = client_factory or (lambda: source_client(self.settings, factory=httpx.Client, timeout=30, trust_env=False))
         self.clock = clock or (lambda: datetime.now(CHINA))
@@ -654,7 +655,10 @@ class ETFCollection:
                     if prior:
                         return False
                     row = db.execute('SELECT * FROM slots WHERE slot=?', (key,)).fetchone()
-                    if row and (row['status'] == 'complete' or row['error'] == 'writer_commit_unconfirmed'
+                    if row and row['status'] == 'complete':
+                        self._run_recent_repair(db, config, key, moment)
+                        return False
+                    if row and (row['error'] == 'writer_commit_unconfirmed'
                                 or row['attempts'] >= 2
                                 or moment - datetime.fromisoformat(row['attempted_at']) < timedelta(minutes=30)):
                         return False
@@ -811,6 +815,8 @@ class ETFCollection:
                        trigger='manual' if manual_id else 'scheduled', finished_at=finished_at, error_details=self._run_error_details)
         self._retain_history()
         report = self._notification_report
+        if not manual_id and outcome == 'complete' and self.recent_gap_reader is not None:
+            self._check_recent_cache(db, config, key, report)
         summary = ()
         if report.enabled:
             try:
@@ -828,6 +834,101 @@ class ETFCollection:
             changed=None if report.commit_unconfirmed else report.committed_changes, summary=summary,
             data_date=report.target, error_details=self._run_error_details)
         return complete
+
+    def _check_recent_cache(self, db, config, slot_key, report):
+        """Optional local-only check, after today's outcome is durable."""
+        try:
+            if len(report.recent_days) != 5:
+                return
+            funds = (self.collector or collector_module()).catalog()
+            expected = {(kind, code, day) for day in report.recent_days
+                        for code in funds for kind in ('shares', 'prices')}
+            gaps = self.recent_gap_reader(expected)
+            if gaps is None or not set(gaps) <= expected:
+                return
+            report.recent_gaps = set(gaps)
+            eligible = {item for item in gaps if item[2] < report.target}
+            # Weekend manual failures must not enroll themselves in automatic repair.
+            isolated = {(kind, code, date.fromisoformat(day)) for kind, code, day in db.execute(
+                "SELECT kind,code,day FROM observations WHERE status='manual_only' AND day>=? AND day<=?",
+                (report.recent_days[0].isoformat(), report.target.isoformat()))}
+            eligible -= isolated
+            if eligible:
+                day = min(item[2] for item in eligible)
+                keys = sorted([kind, code, target.isoformat()] for kind, code, target in eligible if target == day)
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('recent_repair',?)",
+                           (json.dumps({'slot': slot_key, 'target': target_key(config),
+                                        'keys': keys}),))
+                db.commit()
+            LOG.info('ETF recent cache check sessions=5 missing=%s eligible=%s', len(gaps), len(eligible))
+        except Exception as exc:
+            db.rollback()
+            LOG.warning('ETF recent cache check unavailable %s', diagnostic_details(exc))
+
+    def _run_recent_repair(self, db, config, slot_key, moment):
+        """A separate bounded maintenance attempt; never changes daily outcome."""
+        row = db.execute("SELECT value FROM metadata WHERE key='recent_repair'").fetchone()
+        if not row:
+            return
+        db.execute("DELETE FROM metadata WHERE key='recent_repair'")
+        db.commit()  # Consume before I/O: no retry storm or ambiguous COMMIT replay.
+        previous_report = getattr(self, '_notification_report', None)
+        previous_error = getattr(self, '_run_error_details', None)
+        try:
+            plan = json.loads(row[0])
+            if plan['slot'] != slot_key or plan['target'] != target_key(config):
+                return
+            if not automatic_collection_allowed(moment) or self.stop_event.is_set():
+                return
+            if db.execute("SELECT 1 FROM metadata WHERE key='cache_pending' AND value='1'").fetchone():
+                return
+            c = self.collector or collector_module()
+            funds = c.catalog()
+            required = {(kind, code, date.fromisoformat(day)) for kind, code, day in plan['keys']}
+            days = {day for _, _, day in required}
+            if len(days) != 1 or len(required) > 2 * len(funds) or any(
+                kind not in ('shares', 'prices') or code not in funds for kind, code, _ in required):
+                return
+            day = next(iter(days))
+            if self.recent_gap_reader is None:
+                return
+            # A manual update may have filled the gap between the two ticks.
+            remaining = self.recent_gap_reader(required)
+            if remaining is None:
+                return
+            required &= set(remaining)
+            if not required:
+                return
+            # Never fetch historical keys after a weekend-only manual failure.
+            required -= {(kind, code, date.fromisoformat(target)) for kind, code, target in db.execute(
+                "SELECT kind,code,day FROM observations WHERE status='manual_only' AND day=?",
+                (day.isoformat(),))}
+            if not required:
+                return
+            def check():
+                if self.stop_event.is_set() or not automatic_collection_allowed(self.clock()):
+                    raise CollectionInterrupted()
+            self._notification_report = ETFRunSummary(False)
+            self._run_error_details = None
+            with self.client_factory() as http, _RunDatabase(self.configuration.engine, config, check) as writer:
+                client = c.ExchangeClient(CancellableHTTPClient(http, check))
+                calendar = client.calendar()
+                _, end = calendar.default_range(1)
+                if day >= end or day not in calendar.range(day, end):
+                    return
+                today = (getattr(calendar, 'now', None) or self.clock()).astimezone(CHINA).date()
+                guards = {source: _ScopedSourceGuard() for source in ('sse_scoped_shares', 'szse_dated_close')}
+                _, unresolved, _, _, _ = self._repair_history(
+                    db, c, client, config, writer, calendar, end, funds,
+                    lambda *_: check(), check, today, guards,
+                    recent_plan=((day, end), required, required))
+            self._refresh(db)
+            LOG.info('ETF recent history repair date=%s remaining=%s', day, len(unresolved))
+        except Exception as exc:
+            db.rollback()
+            LOG.warning('ETF recent history repair failed independently %s', diagnostic_details(exc))
+        finally:
+            self._notification_report, self._run_error_details = previous_report, previous_error
 
     def retry_cache_publication(self, *, full=False):
         """Explicit operator repair only. No exchange requests or collection outcome."""
@@ -1007,21 +1108,22 @@ class ETFCollection:
                                "ORDER BY value LIMIT 1", (end.isoformat(),)).fetchone()
         return plan_manual_observations(rows, has_floor[0] if has_floor else None, calendar, end, funds)
 
-    def _repair_history(self, db, c, client, config, writer, calendar, end, funds, progress, check_cancelled, today, guards):
-        scope, required, unchecked = self._manual_days(db, calendar, end, funds)
+    def _repair_history(self, db, c, client, config, writer, calendar, end, funds, progress, check_cancelled, today, guards, *, recent_plan=None):
+        scope, required, unchecked = recent_plan or self._manual_days(db, calendar, end, funds)
         if not required:
             db.execute(f"DELETE FROM metadata WHERE {_MANUAL_GAP_KEYS} AND value<=?", (end.isoformat(),))
             return scope, set(), 0, 0, {}
         floor = min(day for _, _, day in required)
-        # A configuration cutoff can move backwards. Preserve an already
-        # known but not-yet-due gap while persisting this run's repair intent.
-        db.execute("INSERT OR IGNORE INTO metadata "
-                   "SELECT 'manual_gap_floor_deferred:'||value,value FROM metadata "
-                   "WHERE key='manual_gap_floor' AND value>?", (end.isoformat(),))
-        db.execute("INSERT OR REPLACE INTO metadata VALUES ('manual_gap_floor',?)", (floor.isoformat(),))
-        db.executemany("INSERT OR IGNORE INTO observations(kind,code,day,status) VALUES (?,?,?,'manual_only')",
-                       ((kind, code, day.isoformat()) for kind, code, day in sorted(unchecked)))
-        db.commit()  # Persist intended repair scope before source I/O or publication.
+        if recent_plan is None:
+            # A configuration cutoff can move backwards. Preserve an already
+            # known but not-yet-due gap while persisting this run's repair intent.
+            db.execute("INSERT OR IGNORE INTO metadata "
+                       "SELECT 'manual_gap_floor_deferred:'||value,value FROM metadata "
+                       "WHERE key='manual_gap_floor' AND value>?", (end.isoformat(),))
+            db.execute("INSERT OR REPLACE INTO metadata VALUES ('manual_gap_floor',?)", (floor.isoformat(),))
+            db.executemany("INSERT OR IGNORE INTO observations(kind,code,day,status) VALUES (?,?,?,'manual_only')",
+                           ((kind, code, day.isoformat()) for kind, code, day in sorted(unchecked)))
+            db.commit()  # Persist intended repair scope before source I/O or publication.
         check_cancelled()
         try:
             present = writer.execute(lambda engine: c.existing_observations(engine, required),
@@ -1036,9 +1138,10 @@ class ETFCollection:
 
         pending = required - present
         # A once-complete local row can no longer hide a deleted MySQL row.
-        db.executemany("UPDATE observations SET status='manual_only' WHERE kind=? AND code=? AND day=? AND status='complete'",
-                       ((kind, code, day.isoformat()) for kind, code, day in sorted(pending - unchecked)))
-        db.commit()
+        if recent_plan is None:
+            db.executemany("UPDATE observations SET status='manual_only' WHERE kind=? AND code=? AND day=? AND status='complete'",
+                           ((kind, code, day.isoformat()) for kind, code, day in sorted(pending - unchecked)))
+            db.commit()
         completed, total = 0, len(pending)
         unresolved = set(pending)
         pending_by_day, verified_by_day = {}, {}
@@ -1111,14 +1214,18 @@ class ETFCollection:
                         (('shares', shares), ('prices', prices)) for row in records)
             if shares or prices or verified:
                 mark_committed(db, day, earliest, done)
+            if recent_plan is not None:
+                db.executemany("INSERT OR IGNORE INTO observations(kind,code,day,status) VALUES (?,?,?,'complete')",
+                               ((kind, code, target.isoformat()) for kind, code, target in done))
             db.executemany("UPDATE observations SET status='complete' WHERE kind=? AND code=? AND day=?",
                            ((kind, code, target.isoformat()) for kind, code, target in done))
             unresolved -= done
             db.commit()
-        db.execute(f"DELETE FROM metadata WHERE {_MANUAL_GAP_KEYS} AND value<=?", (end.isoformat(),))
-        if unresolved:
-            db.execute("INSERT OR REPLACE INTO metadata VALUES ('manual_gap_floor',?)",
-                       (min(day for _, _, day in unresolved).isoformat(),))
+        if recent_plan is None:
+            db.execute(f"DELETE FROM metadata WHERE {_MANUAL_GAP_KEYS} AND value<=?", (end.isoformat(),))
+            if unresolved:
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('manual_gap_floor',?)",
+                           (min(day for _, _, day in unresolved).isoformat(),))
         return scope, unresolved, completed, total, history_errors
 
     def _collect(self, db, slot, config=None, progress=None, check_cancelled=None, manual=False, retry_exhausted=False):
@@ -1169,6 +1276,14 @@ class ETFCollection:
             report = getattr(self, '_notification_report', None)
             if report is not None:
                 report.set_target(end, calendar)
+                if not manual and self.recent_gap_reader is not None:
+                    try:
+                        days = [end]
+                        for _ in range(4):
+                            days.append(calendar.previous(days[-1]))
+                        report.recent_days = tuple(reversed(days))
+                    except Exception:
+                        LOG.warning('ETF recent calendar scope unavailable')
             scope, historical_gaps, repaired, history_total, history_errors = (end,), set(), 0, 0, {}
             if manual:
                 LOG.info('ETF manual collection cutoff requested_at=%s due_slot=%s date=%s',
