@@ -720,6 +720,29 @@ class SnapshotCache:
         finally:
             lock.release()
 
+    def etf_recent_gaps(self, expected_keys):
+        """Bounded read of the published local snapshot; never use MySQL."""
+        from app.core.etf_publication import missing_local_coverage
+
+        if not self.settings.cache_enabled:
+            return None
+        entry = self.read_state().get('modules', {}).get('etf-shares', {})
+        if entry.get('error') or entry.get('progress', {}).get('status') != 'complete':
+            return None
+        path = self.snapshot_path('etf-shares', entry)
+        if path is None:
+            return None
+        engine = create_engine('sqlite:///file:' + path.as_posix() + '?mode=ro&uri=true', poolclass=NullPool)
+        try:
+            with engine.connect() as local:
+                gaps = missing_local_coverage(local, expected_keys)
+        finally:
+            engine.dispose()
+        current = self.read_state().get('modules', {}).get('etf-shares', {})
+        if current.get('file') != entry.get('file') or self.snapshot_path('etf-shares', current) != path:
+            return None
+        return gaps
+
     def verify_etf_publication(self, *, expected_keys):
         """Read-only proof from the same immutable snapshot served by the API."""
         from sqlalchemy import func, select

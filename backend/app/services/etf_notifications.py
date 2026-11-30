@@ -89,6 +89,8 @@ class ETFRunSummary:
     comparison: ETFShareComparison | None = None
     coverage: tuple[int, int, int] | None = None
     historical_gaps: set | None = None
+    recent_days: tuple[date, ...] = ()
+    recent_gaps: set | None = None
     committed_changes: int = 0
     commit_unconfirmed: bool = False
 
@@ -112,7 +114,14 @@ class ETFRunSummary:
         else:
             shares, prices, total = self.coverage
             lines = [f'目标日来源核验：份额 {shares}/{total} 只，收盘价 {prices}/{total} 只']
-        if self.historical_gaps is None:
+        if self.recent_gaps is not None:
+            count = len(self.recent_days)
+            if not self.recent_gaps:
+                lines.append(f'历史：最近 {count} 个交易日缓存完整')
+            else:
+                days = {day for _, _, day in self.recent_gaps}
+                lines.append(f'历史：最近 {count} 个交易日缓存缺 {len(self.recent_gaps)} 项（{len(days)} 日）；不影响本次结果')
+        elif self.historical_gaps is None:
             suffix = f'；最早已知待补 {known_history.isoformat()}' if known_history is not None else ''
             lines.append('历史：本轮未核验完整度' + suffix)
         elif not self.historical_gaps:

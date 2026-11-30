@@ -98,6 +98,7 @@ def serve(settings: Settings, stop_requested: threading.Event) -> int:
             tick_gate=gate,
             cache_publisher=cache.publish_etf_collection,
             cache_verifier=cache.verify_etf_publication,
+            recent_gap_reader=cache.etf_recent_gaps,
         )
         market = MarketCollection(
             settings, refresh=cache.refresh_market_collection, cache=cache, tick_gate=gate
