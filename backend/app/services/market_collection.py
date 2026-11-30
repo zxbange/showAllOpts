@@ -33,7 +33,11 @@ from app.services.collection_calendar import (
 from app.services.collection_errors import safe_error as public_error
 from app.services.collection_lifecycle import start_worker, try_lease
 from app.services.collection_notifications import emit_collection_result
-from app.services.collection_outcomes import record_outcome
+from app.services.collection_outcomes import (
+    outcome_history,
+    record_outcome,
+    recover_publication_outcome,
+)
 from app.services.etf_configuration import ConfigurationFailure, reconcile_system_ledger
 from app.services.growth_dividend_source import fetch_calendar
 from app.services.holdings_calendar import trading_day
@@ -847,6 +851,9 @@ class MarketCollection:
             outcomes[metric] = (outcome, detail)
             record_outcome(self.settings, module, run_key=run_id, outcome=outcome,
                            trigger='manual' if manual else 'scheduled', error_details=detail)
+            if outcome == 'partial' and detail and detail.get('code') == 'publication_pending':
+                # Metadata is cleared on database retarget; never recover an old target's run.
+                self._put_meta(**{'publication-outcome:' + module + ':' + run_id: detail['trade_date']})
         LOG.info('Market run finished run=%s trigger=%s status=%s target=%s heat=%s heat_reason=%s '
                  'crowding=%s crowding_reason=%s', hashlib.sha256(run_id.encode()).hexdigest()[:12],
                  'manual' if manual else 'scheduled', terminal['status'], target or '-',
@@ -1029,6 +1036,7 @@ class MarketCollection:
         self._outcome_error = None
         self._outcome_errors = {}
         self._cache_outcome_error = None
+        self._new_cache_writes = False
         target, verified = None, set()
         cutoff = None
         try:
@@ -1212,8 +1220,8 @@ class MarketCollection:
                     self._finish_run(run_id, 'blocked', 'before_collection_time')
                 else:
                     self._finish_run(run_id, 'partial' if unfinished else 'complete')
-            # Publish the admitted run even when it finished after midnight.
-            self._refresh_pending()
+            # Newly committed aggregates must not inherit a previous refresh cooldown.
+            self._refresh_pending(force=self._new_cache_writes)
             return completed
         except SinaRateLimitError as error:
             code = 'source_forbidden' if getattr(error, 'status_code', None) == 403 else 'source_rate_limited'
@@ -1722,6 +1730,7 @@ class MarketCollection:
                 updates[kind + '_hash'] = digest if status == 'written' else None
             if any(value in PUBLISHED for key, value in updates.items() if key.endswith('_status')):
                 updates['cache_pending'] = 1
+                self._new_cache_writes = True
             self._update_day(day, **updates)
             with self.connect() as db:
                 db.executemany('DELETE FROM metadata WHERE key=?',
@@ -1752,7 +1761,7 @@ class MarketCollection:
             LOG.warning('Market aggregate write failed date=%s reason=%s %s', day, code, diagnostic_details(error))
             return False
 
-    def _refresh_pending(self):
+    def _refresh_pending(self, *, force=False):
         if not self.refresh:
             return
         with self.connect() as db:
@@ -1761,14 +1770,47 @@ class MarketCollection:
             return
         moment = self.clock().astimezone(CHINA)
         last = self._meta('cache_attempt_at')
-        if last and moment - datetime.fromisoformat(last) < timedelta(minutes=5):
+        if not force and last and moment - datetime.fromisoformat(last) < timedelta(minutes=5):
             return
         self._put_meta(cache_attempt_at=_stamp(moment))
         try:
             if self.refresh() is not False:
+                self._recover_cache_outcomes(days)
                 with self.connect() as db:
                     db.executemany('UPDATE days SET cache_pending=0 WHERE trade_date=?', [(day,) for day in days])
         except Exception as error:
             self._cache_outcome_error = public_error(
                 error, code='publication_pending', stage='cache_publish')
             LOG.warning('Market cache publish failed pending_days=%d %s', len(days), diagnostic_details(error))
+
+    def _recover_cache_outcomes(self, days):
+        """Resolve only existing publication-pending outcomes after a full refresh."""
+        try:
+            recovered_at = datetime.now(timezone.utc).isoformat()
+            with self.connect() as db:
+                for metric, module in (('heat', 'market-sentiment'), ('crowding', 'market-crowding')):
+                    for row in outcome_history(self.settings, module)['items']:
+                        detail = row.get('error_details') or {}
+                        day = detail.get('trade_date')
+                        if (row['outcome'] != 'partial' or detail.get('code') != 'publication_pending'
+                                or detail.get('stage') != 'cache_publish' or day not in days):
+                            continue
+                        key = 'publication-outcome:' + module + ':' + row['run_key']
+                        bound = db.execute('SELECT value FROM metadata WHERE key=?', (key,)).fetchone()
+                        if not bound or bound[0] != day:
+                            continue
+                        native = db.execute('SELECT status,error,trigger FROM manual_runs WHERE id=?',
+                                            (row['run_key'],)).fetchone()
+                        current = db.execute('SELECT heat_status,crowding_status FROM days WHERE trade_date=?',
+                                             (day,)).fetchone()
+                        if (not native or native['status'] not in ('complete', 'partial')
+                                or native['error'] or native['trigger'] != row['trigger']
+                                or not current or current[metric + '_status'] not in PUBLISHED):
+                            continue
+                        if recover_publication_outcome(self.settings, module, run_key=row['run_key'],
+                                                       trigger=row['trigger'], finished_at=row['finished_at'],
+                                                       recovered_at=recovered_at):
+                            db.execute('DELETE FROM metadata WHERE key=?', (key,))
+                            LOG.info('Market publication outcome recovered module=%s date=%s', module, day)
+        except Exception as exc:
+            LOG.warning('Market publication outcome recovery unavailable type=%s', type(exc).__name__)

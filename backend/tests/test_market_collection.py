@@ -782,6 +782,10 @@ def test_cache_retry_needs_no_source_requests(tmp_path):
     assert not collection.tick(clock.advance(minutes=5))
     assert not collection.status()['cache_pending']
     assert len(provider.quote_calls) == calls and refreshes == [1, 1]
+    for module in ('market-sentiment', 'market-crowding'):
+        rows = outcome_history(collection.settings, module)['items']
+        assert len(rows) == 1 and rows[0]['outcome'] == 'success'
+        assert rows[0]['publication_recovered_at']
 
 
 def test_malformed_completed_quote_stays_pending_and_cannot_publish_heat(tmp_path):
@@ -1719,3 +1723,16 @@ def test_module_outcomes_require_completed_cache_publication_and_keep_failures(t
     assert items['market-sentiment']['trigger'] == 'manual'
     with database(collection.settings) as db:
         assert db.execute("SELECT count(*) FROM results WHERE module='market-sentiment' AND outcome='failed'").fetchone()[0] == 1
+
+
+def test_new_writes_bypass_previous_cache_refresh_cooldown(tmp_path):
+    refreshes = []
+    collection, provider, writer, clock = worker(tmp_path, refresh=lambda: refreshes.append(1) or True)
+    # A preceding successful cache refresh (e.g. crowding only after restart)
+    # must not suppress publication of the newly written heat aggregate.
+    collection._put_meta(cache_attempt_at=clock.value.isoformat())
+    assert collection.tick()
+    assert refreshes == [1]
+    assert not collection.status()['cache_pending']
+    for module in ('market-sentiment', 'market-crowding'):
+        assert outcome_history(collection.settings, module)['items'][0]['outcome'] == 'success'
