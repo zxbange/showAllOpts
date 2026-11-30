@@ -212,3 +212,22 @@ def test_merger_issuance_exception_is_bound_to_original_security_and_event():
 def test_explicit_zero_current_fiscal_cannot_enter_positive_yield_ranking():
     from app.services.dividend_proposals import verify_equity_events
     verify_equity_events({'000656.SZ':dict(fiscal_year=2025,annual_dps={2025:Decimal(0)})},[],DAY)
+
+
+def test_catl_restricted_share_vesting_and_exercise_are_not_a_split():
+    from app.services.dividend_proposals import verify_equity_events
+    proposal = {'300750.SZ': dict(fiscal_year=2025, annual_dps={2025: Decimal('7.964')},
+                                  share_actions={'2023-04-26': '1.8'})}
+    base = dict(SECUCODE='300750.SZ', END_DATE='2022-12-31', TOTAL_SHARES=2442384964,
+                CHANGE_REASON='回购')
+    bonus = dict(base, END_DATE='2023-04-26', TOTAL_SHARES=4396292935, CHANGE_REASON='转增股上市')
+    previous = dict(base, END_DATE='2025-09-10', TOTAL_SHARES=4559858525, CHANGE_REASON='自主行权')
+    event = dict(base, END_DATE='2025-09-15', TOTAL_SHARES=4561508951,
+                 CHANGE_REASON='其他变动原因,自主行权')
+    verify_equity_events(proposal, [base, bonus, previous, event], DAY)
+    for changed in (dict(TOTAL_SHARES=4561508952), dict(END_DATE='2025-09-16'),
+                    dict(CHANGE_REASON='其他变动原因,送股上市')):
+        with pytest.raises(ProposalError):
+            verify_equity_events(proposal, [base, bonus, previous, dict(event, **changed)], DAY)
+    with pytest.raises(ProposalError):
+        verify_equity_events(proposal, [base, bonus, dict(previous, TOTAL_SHARES=4559858524), event], DAY)

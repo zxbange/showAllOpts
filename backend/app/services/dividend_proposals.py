@@ -279,7 +279,9 @@ def verify_equity_events(proposals, rows, today, listed_dates=None):
                 elif shares != baseline and not reasons.issubset(unchanged_unit):
                     from app.services.dividend_announcement_evidence import UNCHANGED_SHARE_UNIT
                     evidence = UNCHANGED_SHARE_UNIT.get((symbol, day.isoformat(), reason))
-                    if evidence is None or shares != Decimal(evidence['total_shares']):
+                    if (evidence is None or shares != Decimal(evidence['total_shares'])
+                            or ('previous_total_shares' in evidence
+                                and baseline != Decimal(evidence['previous_total_shares']))):
                         raise ValueError()
                 baseline = shares
             except (ValueError, TypeError, InvalidOperation):
