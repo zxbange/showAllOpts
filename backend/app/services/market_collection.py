@@ -1220,8 +1220,8 @@ class MarketCollection:
                     self._finish_run(run_id, 'blocked', 'before_collection_time')
                 else:
                     self._finish_run(run_id, 'partial' if unfinished else 'complete')
-            # Newly committed aggregates must not inherit a previous refresh cooldown.
-            self._refresh_pending(force=self._new_cache_writes)
+            if not self._new_cache_writes:
+                self._refresh_pending()
             return completed
         except SinaRateLimitError as error:
             code = 'source_forbidden' if getattr(error, 'status_code', None) == 403 else 'source_rate_limited'
@@ -1273,6 +1273,10 @@ class MarketCollection:
                             for row in db.execute('SELECT trade_date FROM days').fetchall():
                                 if row[0] not in before_days:
                                     db.execute('DELETE FROM metadata WHERE key=?', ('manual-only:' + row[0],))
+                # Publish independently committed metrics even if a subsequent
+                # upstream request aborts the run. No source requests are made here.
+                if self._new_cache_writes:
+                    self._refresh_pending(force=True)
                 outcomes = self._record_run_outcomes(run_id, cutoff, manual, target, verified) if run_id else None
                 if run_id:
                     with self.connect() as db:
@@ -1283,6 +1287,8 @@ class MarketCollection:
                         metric_outcomes = {value[0] for value in details.values()}
                         if terminal['error'] in ('cancelled', 'service_interrupted'):
                             outcome = 'cancelled' if terminal['error'] == 'cancelled' else 'interrupted'
+                        elif outcome == 'failed' and metric_outcomes.intersection({'success', 'partial'}):
+                            outcome = 'partial'
                         elif outcome == 'complete' and metric_outcomes != {'success'}:
                             outcome = ('partial' if 'partial' in metric_outcomes or 'success' in metric_outcomes
                                        else 'failed' if 'failed' in metric_outcomes else 'unknown')
