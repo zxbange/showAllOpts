@@ -393,3 +393,28 @@ def test_manual_dependency_failures_also_consume_current_automatic_slot(tmp_path
     collection.request_run('manual-calendar-explicit-new')
     assert not collection.tick()
     assert len(calls) == 5
+
+
+def test_dependency_abort_publishes_committed_crowding_before_notification(tmp_path):
+    from app.services.collection_outcomes import outcome_history
+
+    refreshes = []
+    collection, provider, writer, clock = worker(tmp_path, refresh=lambda: refreshes.append(1) or True)
+    historical_provider(provider)
+    writer.dates = {'heat': {'2026-11-09'}, 'crowding': {'2026-11-09'}}
+    collection._put_meta(cache_attempt_at=clock.value.isoformat())
+    provider.exceptions['bj600020'] = MarketDependencyError('source_unavailable')
+    notification = []
+    collection._notify_result = lambda *args, **kwargs: notification.append(kwargs)
+    assert not collection.tick()
+    assert len(provider.quote_calls) == 1
+    assert refreshes == [1]
+    assert not collection.status()['cache_pending']
+    assert collection._day(DAY)['crowding_status'] == 'written'
+    assert outcome_history(collection.settings, 'market-sentiment')['items'][0]['outcome'] == 'failed'
+    assert outcome_history(collection.settings, 'market-crowding')['items'][0]['outcome'] == 'success'
+    assert notification[0]['outcome'] == 'partial'
+    provider.exceptions.clear()
+    assert collection.tick(clock.advance(minutes=30))
+    assert sum(bool(crowding) for _, _, crowding, _ in writer.calls) == 1
+    assert outcome_history(collection.settings, 'market-sentiment')['items'][0]['outcome'] == 'success'
