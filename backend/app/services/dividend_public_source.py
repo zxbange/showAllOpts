@@ -10,6 +10,8 @@ import re
 import time
 import unicodedata
 
+import httpx
+
 from app.services.dividend_limits import DIVIDEND_GROUP_LIMITS
 from app.services.cash_cow_source import EastmoneyCashCowSource, CashCowSourceError, DATACENTER
 from app.services.system_integrations import integrations_config
@@ -211,25 +213,48 @@ class DividendPublicSource(EastmoneyCashCowSource):
             raise DividendSourceError('请在系统配置中填写 AShareHub 凭据。')
 
     def ash(self, endpoint, params):
-        self.check_cancel()
-        time.sleep(max(0, 2 - (time.monotonic() - self.last_request)))
-        try:
-            response = self.client.get('https://asharehub.com/v2/' + endpoint, params=params,
-                                       headers={'X-API-Key': self.token}, follow_redirects=False)
-            response.raise_for_status()
-            if len(response.content) > 24 * 1024 * 1024:
-                raise ValueError()
-            rows = response.json()
-            if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
-                raise ValueError()
-            LOG.info('Dividend source endpoint=%s rows=%s date=%s', endpoint, len(rows), self.day)
-            return rows
-        except Exception as exc:
+        attempts = 3
+        for attempt in range(1, attempts + 1):
             self.check_cancel()
-            LOG.warning('Dividend source failed endpoint=%s error_type=%s', endpoint, type(exc).__name__)
-            raise DividendSourceError('AShareHub 数据读取失败，保留原结果。') from None
-        finally:
-            self.last_request = time.monotonic()
+            delay = max(2, 2 ** (attempt - 1))
+            time.sleep(max(0, delay - (time.monotonic() - self.last_request)))
+            self.check_cancel()
+            started, response = time.monotonic(), None
+            try:
+                response = self.client.get('https://asharehub.com/v2/' + endpoint, params=params,
+                                           headers={'X-API-Key': self.token}, follow_redirects=False)
+                response.raise_for_status()
+                if len(response.content) > 24 * 1024 * 1024:
+                    raise ValueError()
+                rows = response.json()
+                if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
+                    raise ValueError()
+                LOG.info('Dividend source endpoint=%s rows=%s date=%s attempt=%s',
+                         endpoint, len(rows), self.day, attempt)
+                return rows
+            except Exception as exc:
+                self.check_cancel()
+                status = response.status_code if response is not None else None
+                transient = (isinstance(exc, (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError))
+                             or isinstance(exc, httpx.HTTPStatusError) and status is not None and 500 <= status <= 599)
+                retry = transient and attempt < attempts
+                LOG.warning('Dividend source failed endpoint=%s error_type=%s http_status=%s '
+                            'attempt=%s/%s elapsed_seconds=%.3f retry=%s',
+                            endpoint, type(exc).__name__, status, attempt, attempts,
+                            time.monotonic() - started, retry)
+                if retry:
+                    continue
+                if status == 429:
+                    message = 'AShareHub 请求受限，请等待配额恢复后重试。'
+                elif status in (401, 403):
+                    message = 'AShareHub 凭据无效或接口无权限，请检查系统配置。'
+                elif isinstance(exc, httpx.TimeoutException):
+                    message = f'AShareHub {endpoint} 请求超时，保留原结果。'
+                else:
+                    message = 'AShareHub 数据读取失败，保留原结果。'
+                raise DividendSourceError(message) from None
+            finally:
+                self.last_request = time.monotonic()
 
     @staticmethod
     def mapped(rows):
