@@ -25,7 +25,7 @@ class CombinedCashCowSource(EastmoneyCashCowSource):
         self.unavailable_calendars = set()
 
     def _request(self, provider, endpoint, params):
-        attempts = 3 if provider == 'tushare' else 1
+        attempts = 3
         for attempt in range(1, attempts + 1):
             self.check_cancel()
             # Include a quiet interval after failed attempts, not just successes.
