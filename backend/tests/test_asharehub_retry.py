@@ -1,4 +1,5 @@
 """Transient provider errors retry; authorization and bad payloads fail closed."""
+
 from datetime import date
 
 import httpx
@@ -10,7 +11,9 @@ from app.services.dividend_public_source import DividendPublicSource, DividendSo
 
 
 @pytest.mark.parametrize('kind', ['cash', 'dividend'])
-@pytest.mark.parametrize('failure', ['timeout', '503', '401', '403', '429', '302', 'invalid', 'exhausted'])
+@pytest.mark.parametrize(
+    'failure', ['timeout', '503', '401', '403', '429', '302', 'invalid', 'exhausted']
+)
 def test_asharehub_bounded_retry(monkeypatch, kind, failure):
     calls = []
     monkeypatch.setattr('time.sleep', lambda _: None)
