@@ -116,7 +116,7 @@ test('group tabs preserve direct links, active navigation and mobile layout', as
     const cards = await tabs.boundingBox()
     expect(heading!.y + heading!.height).toBeLessThanOrEqual(cards!.y)
     await expect(tabs.locator('.module-card')).toHaveCount(
-      group === '市场情绪' ? 6 : group === '业绩选股' ? 3 : 2,
+      group === '市场情绪' ? 7 : group === '业绩选股' ? 3 : 2,
     )
     await tabs.getByRole('link', { name: label, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(second + '$'))
@@ -138,7 +138,7 @@ test('group tabs preserve direct links, active navigation and mobile layout', as
 test('shared module cards stay available while loading and after failures', async ({ page }) => {
   test.setTimeout(60000)
   for (const [path, count] of [
-    ['etf-shares', 6],
+    ['etf-shares', 7],
     ['dividend-selection', 3],
   ] as const) {
     let release!: () => void
@@ -222,6 +222,7 @@ test('compact bookmarks scroll and support keyboard without activating the wrong
   await expect(nav.getByRole('link')).toHaveText([
     '国家队动态',
     '创红比',
+    '红利股债利差',
     '抱团拥挤度',
     '市场热度',
     '两融担保比例',
