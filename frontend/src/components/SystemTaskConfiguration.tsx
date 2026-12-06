@@ -5,6 +5,7 @@ const names: Record<string, string> = {
   margin: '两融担保比例',
   etf: '国家队动态',
   commodities: 'A00 铝',
+  red_bond_spread: '红利股债利差',
   growth_dividend: '创红比 / 科创红利比',
   market: '市场热度 / 抱团拥挤度',
   valuation_ruler: '估值标尺',

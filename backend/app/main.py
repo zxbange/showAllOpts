@@ -24,6 +24,7 @@ from app.services.social import SocialMonitor
 from app.services.social_browser import BrowserLogin
 from app.services.margin_guarantee import MarginGuarantee
 from app.services.growth_dividend import GrowthDividend
+from app.services.red_bond_spread import RedBondSpread
 from app.services.valuation_ruler import ValuationRuler
 from app.services.commodities import Commodities
 from app.services.cci_coal import CCICoal
@@ -111,6 +112,9 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             margin_guarantee = MarginGuarantee(settings)
             cleanup.push_async_callback(stop_worker, 'margin_guarantee', margin_guarantee)
             application.state.margin_guarantee = margin_guarantee
+            red_bond_spread = RedBondSpread(settings)
+            cleanup.push_async_callback(stop_worker, 'red_bond_spread', red_bond_spread)
+            application.state.red_bond_spread = red_bond_spread
             growth_dividend = GrowthDividend(settings)
             cleanup.push_async_callback(stop_worker, 'growth_dividend', growth_dividend)
             application.state.growth_dividend = growth_dividend
@@ -161,6 +165,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             start_worker('social', social)
             start_worker('margin_guarantee', margin_guarantee)
             start_worker('growth_dividend', growth_dividend)
+            start_worker('red_bond_spread', red_bond_spread)
             start_worker('valuation_ruler', valuation_ruler)
             start_worker('commodities', commodities)
             start_worker('cci_coal', cci_coal)

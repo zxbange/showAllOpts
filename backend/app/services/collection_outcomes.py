@@ -17,7 +17,7 @@ LOG = logging.getLogger(__name__)
 class OutcomeUnavailable(RuntimeError):
     pass
 
-MODULES = ('etf-shares', 'market-sentiment', 'market-crowding', 'growth-dividend',
+MODULES = ('red-bond-spread', 'etf-shares', 'market-sentiment', 'market-crowding', 'growth-dividend',
            'margin-guarantee', 'valuation-ruler', 'commodities-a00', 'commodities-cci',
            'cash-cow', 'cash-cow-3', 'cash-cow-5', 'cash-cow-10', 'dividend-selection',
            'social-weibo', 'social-xueqiu', 'social-cubes', 'industry-momentum',
@@ -231,6 +231,7 @@ def latest_outcomes(settings):
 
 TASK_MODULES = {
     'commodities': ('commodities-a00',), 'cci': ('commodities-cci',),
+    'red_bond_spread': ('red-bond-spread',),
     'margin': ('margin-guarantee',), 'growth_dividend': ('growth-dividend',),
     'valuation_ruler': ('valuation-ruler',), 'dividend_selection': ('dividend-selection',),
     'cash_cow': ('cash-cow', 'cash-cow-3', 'cash-cow-5', 'cash-cow-10'),
