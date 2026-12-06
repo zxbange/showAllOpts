@@ -5,6 +5,7 @@ export const collectionModuleKeys: Record<string, string> = Object.fromEntries(
   [
     'etf-shares',
     'growth-dividend',
+    'red-bond-spread',
     'market-crowding',
     'market-sentiment',
     'margin-guarantee',

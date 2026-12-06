@@ -27,6 +27,7 @@ def default_schedules(settings, *, legacy=True, warnings=None):
         'margin': daily('08:00', getattr(settings, 'margin_worker_enabled', True)),
         'etf': daily('09:00', getattr(settings, 'etf_collection_enabled', True)),
         'commodities': {'enabled': True, 'times': ['11:00', '18:00']},
+        'red_bond_spread': daily('21:10'),
         'growth_dividend': daily('18:00', getattr(settings, 'growth_dividend_worker_enabled', True)),
         'market': daily('23:58', getattr(settings, 'market_collection_enabled', True) and getattr(settings, 'market_collection_worker_enabled', True)),
         'valuation_ruler': daily('18:30', getattr(settings, 'valuation_ruler_worker_enabled', True)),
@@ -36,8 +37,8 @@ def default_schedules(settings, *, legacy=True, warnings=None):
         'social': dict(enabled=False, start='07:00', end='24:00', min_interval_minutes=10, max_interval_minutes=16),
         'social_cubes': dict(enabled=True, start='09:00', end='15:00'),
     }
-    for key in ('etf', 'margin', 'commodities', 'growth_dividend', 'market', 'valuation_ruler', 'cci', 'earnings_selection'):
-        result[key]['telegram_notify'] = False
+    for key in ('red_bond_spread', 'etf', 'margin', 'commodities', 'growth_dividend', 'market', 'valuation_ruler', 'cci', 'earnings_selection'):
+        result[key]['telegram_notify'] = key == 'red_bond_spread'
         result[key]['feishu_notify'] = result[key]['telegram_notify']
     path = getattr(settings, 'cache_path', settings.log_path / 'cache') / 'schedule.json'
     if legacy and path.exists():
@@ -189,6 +190,7 @@ class SystemConfiguration:
                     'enabled': old.get('enabled', True), 'times': ['23:00'],
                     'telegram_notify': old.get('telegram_notify', False),
                     'feishu_notify': old.get('feishu_notify', old.get('telegram_notify', False))}
+            result['schedules'].setdefault('red_bond_spread', default_schedules(self.settings, legacy=False)['red_bond_spread'])
             # Missing Feishu flags inherit the existing Telegram preference;
             # explicitly saved channel choices stay independent.
             for schedule in result['schedules'].values():

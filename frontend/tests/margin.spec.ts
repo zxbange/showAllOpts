@@ -138,7 +138,7 @@ test('margin ranges and zoom work and survive a data refresh', async ({ page }, 
   expect(mutations).toBe(0)
 })
 
-test('market mood third tab renders official percentage units and keeps chart during reload', async ({
+test('market mood margin tab renders official percentage units and keeps chart during reload', async ({
   page,
 }, testInfo) => {
   const errors: string[] = []
@@ -156,7 +156,7 @@ test('market mood third tab renders official percentage units and keeps chart du
   })
   await page.goto('/market-crowding')
   const tabs = page.getByRole('navigation', { name: '市场情绪模块切换' })
-  await expect(tabs.getByRole('link')).toHaveCount(6)
+  await expect(tabs.getByRole('link')).toHaveCount(7)
   await tabs.getByRole('link', { name: '两融担保比例', exact: true }).click()
   await expect(page.locator('.margin-stats')).toContainText('255.63%')
   await expect(page.locator('.margin-stats')).toContainText('-1.97 个百分点')

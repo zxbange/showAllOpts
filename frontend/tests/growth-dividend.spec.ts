@@ -456,6 +456,7 @@ test('new tab stays inside market sentiment and read-only accounts cannot trigge
   await expect(tabs.getByRole('link')).toHaveText([
     '国家队动态',
     '创红比',
+    '红利股债利差',
     '抱团拥挤度',
     '市场热度',
     '两融担保比例',

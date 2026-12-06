@@ -44,6 +44,9 @@ const SentimentPage = lazy(() =>
   import('./pages/SentimentPage').then((module) => ({ default: module.SentimentPage })),
 )
 
+const RedBondSpreadPage = lazy(() =>
+  import('./pages/RedBondSpreadPage').then((module) => ({ default: module.RedBondSpreadPage })),
+)
 const GrowthDividendPage = lazy(() =>
   import('./pages/GrowthDividendPage').then((module) => ({ default: module.GrowthDividendPage })),
 )
@@ -176,6 +179,14 @@ export default function App() {
               element={
                 <Suspense fallback={<LoadingState />}>
                   <SentimentPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="red-bond-spread"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <RedBondSpreadPage />
                 </Suspense>
               }
             />

@@ -4,6 +4,7 @@ import { cashCowPeriod } from './cashCow'
 
 const direct = new Set([
   'growth-dividend',
+  'red-bond-spread',
   'market-crowding',
   'market-sentiment',
   'margin-guarantee',

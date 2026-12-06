@@ -25,6 +25,16 @@ export interface ResearchModule {
 
 export const individualModules: ResearchModule[] = [
   {
+    id: 'red-bond-spread',
+    name: '红利股债利差',
+    path: '/red-bond-spread',
+    category: '市场情绪',
+    description: '中证红利股息率与十年期国债收益率的利差及历史分位。',
+    tags: ['中证红利', '10年国债', '历史分位'],
+    icon: ChartNoAxesCombined,
+    tone: 'jade',
+  },
+  {
     id: 'valuation-ruler',
     name: '估值标尺',
     path: '/valuation-ruler',
@@ -190,16 +200,26 @@ export const individualModules: ResearchModule[] = [
 export const moduleGroups = [
   {
     name: '市场情绪',
-    description: '指数 ETF 份额与流通市值、创红比、成交集中度、市场热度及两融担保比例。',
+    description:
+      '指数 ETF 份额与流通市值、创红比、红利股债利差、成交集中度、市场热度及两融担保比例。',
     ids: [
       'etf-shares',
       'growth-dividend',
+      'red-bond-spread',
       'market-crowding',
       'market-sentiment',
       'margin-guarantee',
       'valuation-ruler',
     ],
-    labels: ['国家队动态', '创红比', '抱团拥挤度', '市场热度', '两融担保比例', '估值标尺'],
+    labels: [
+      '国家队动态',
+      '创红比',
+      '红利股债利差',
+      '抱团拥挤度',
+      '市场热度',
+      '两融担保比例',
+      '估值标尺',
+    ],
   },
   {
     name: '动量观察',
