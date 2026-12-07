@@ -44,7 +44,13 @@ def session(engine):
 
 
 @pytest.fixture
-def client(engine, tmp_path):
+def client(engine, tmp_path, monkeypatch):
+    # API tests drive these collectors explicitly. Starting real schedules at
+    # 21:10/23:00 Beijing races their manual requests and can call live providers.
+    from app.services.earnings_schedule import EarningsScheduler
+    from app.services.red_bond_spread import RedBondSpread
+    monkeypatch.setattr(EarningsScheduler, 'start', lambda self: None)
+    monkeypatch.setattr(RedBondSpread, 'start', lambda self: None)
     app = create_app(Settings(_env_file=None, log_dir=tmp_path / 'log'), engine=engine)
     with TestClient(app) as client:
         yield client
