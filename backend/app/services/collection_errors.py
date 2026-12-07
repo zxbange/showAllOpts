@@ -6,6 +6,7 @@ import re
 MESSAGES = {
     'timeout': '操作超时，请稍后重试。',
     'database_error': '数据库操作失败，请检查数据库连接与服务状态。',
+    'cash_cow_report_busy': '东方财富报表服务器繁忙（9701），三次尝试未成功。',
     'invalid_data': '数据校验未通过，未将不完整数据作为成功结果。',
     'network_error': '数据源连接失败，请稍后重试。',
     'etf_commit_unconfirmed': 'ETF 入库提交结果未确认，请先核对数据库结果再重试。',

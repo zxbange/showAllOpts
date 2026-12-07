@@ -44,6 +44,10 @@ class CashCowSourceError(RuntimeError):
     pass
 
 
+class CashCowReportBusy(CashCowSourceError):
+    """The provider explicitly returned business code 9701."""
+
+
 def cash_rate(text):
     # Only a cash distribution, optionally followed by a tax description.
     match = re.fullmatch(r'\s*10派([0-9]+(?:\.[0-9]+)?)元(?:[（(]含税[^()（）]*[)）])?\s*', text)
@@ -272,9 +276,22 @@ class EastmoneyCashCowSource:
         while True:
             endpoint = ('https://datacenter.eastmoney.com/securities/api/data/v1/get'
                         if report in ('RPT_F10_DIVIDEND_MAIN', 'RPT_F10_EH_EQUITY') else DATACENTER)
-            data = self._get(endpoint, dict(reportName=report, columns=columns,
+            params = dict(reportName=report, columns=columns,
                 filter=filter_text, pageNumber=page, pageSize=500,
-                sortColumns=sort, sortTypes='1', source='WEB', client='WEB'))
+                sortColumns=sort, sortTypes='1', source='WEB', client='WEB')
+            for attempt in range(1, 4):
+                self.check_cancel()
+                data = self._get(endpoint, params)
+                if not (data.get('success') is False and data.get('code') == 9701
+                        and data.get('message') == '服务器繁忙' and data.get('result') is None):
+                    break
+                LOG.warning('Cash cow report busy report=%s page=%s provider_code=9701 attempt=%s/3',
+                            report, page, attempt)
+                if attempt == 3:
+                    raise CashCowReportBusy('东方财富财报服务繁忙（9701），三次尝试未成功。')
+                for _ in range(10 * (2 ** attempt)):
+                    self.check_cancel()
+                    time.sleep(.1)
             result = data.get('result')
             # Live-verified no-record response, only valid before any pages.
             if (page == 1 and data.get('success') is False and result is None

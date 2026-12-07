@@ -271,11 +271,22 @@ def verify_equity_events(proposals, rows, today, listed_dates=None):
                 reasons = set(reason.split(','))
                 unit_change = bool(re.search(r'送股|转增|拆股|合股|缩股|配股', reason))
                 if unit_change:
-                    if (day.isoformat() not in actions
-                            or not reasons.intersection(bonus_reasons)
-                            or not reasons.issubset(unchanged_unit | bonus_reasons)):
+                    action_day = day.isoformat()
+                    ordinary = (action_day in actions
+                                and reasons.intersection(bonus_reasons)
+                                and reasons.issubset(unchanged_unit | bonus_reasons))
+                    if not ordinary:
+                        from app.services.dividend_announcement_evidence import BONUS_DATE_ALIAS
+                        evidence = BONUS_DATE_ALIAS.get((symbol, action_day, reason))
+                        if (evidence is None or shares != Decimal(evidence['total_shares'])
+                                or baseline != Decimal(evidence['previous_total_shares'])
+                                or actions.get(evidence['ex_date']) != evidence['factor']
+                                or date.fromisoformat(evidence['ex_date']) > today):
+                            raise ValueError()
+                        action_day = evidence['ex_date']
+                    if action_day in matched:
                         raise ValueError()
-                    matched.add(day.isoformat())
+                    matched.add(action_day)
                 elif shares != baseline and not reasons.issubset(unchanged_unit):
                     from app.services.dividend_announcement_evidence import UNCHANGED_SHARE_UNIT
                     evidence = UNCHANGED_SHARE_UNIT.get((symbol, day.isoformat(), reason))

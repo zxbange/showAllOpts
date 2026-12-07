@@ -43,3 +43,16 @@ UNCHANGED_SHARE_UNIT = {
         'supplement': 'https://static.cninfo.com.cn/finalpage/2025-03-14/1222789137.PDF',
     },
 }
+
+# The provider records the stock bonus on the registration date rather than
+# the ex-date and includes a generic reason. Match only this audited event.
+BONUS_DATE_ALIAS = {
+    ('603201.SH', '2024-06-28', '转增股上市,其他变动原因'): {
+        'ex_date': '2024-07-01',
+        'factor': '1.4',
+        'previous_total_shares': '112810668',
+        'total_shares': '157934935',
+        'document': 'https://static.cninfo.com.cn/finalpage/2024-08-27/1220983268.PDF',
+        'announcement': '2024-036',
+    },
+}
