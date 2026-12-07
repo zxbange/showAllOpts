@@ -161,7 +161,8 @@ def test_malformed_json_not_retried():
     assert len(calls) == 1
 
 
-def test_verified_provider_empty_response_only():
+def test_verified_provider_empty_response_only(monkeypatch):
+    monkeypatch.setattr('app.services.cash_cow_source.time.sleep', lambda _: None)
     assert source(dict(success=False,result=None,code=9201,message='返回数据为空')).dividends(2024) == {}
     for code, message in [(9701,'服务器繁忙'),(9201,'其他错误')]:
         with pytest.raises(CashCowSourceError):
@@ -400,3 +401,29 @@ def test_absent_implemented_dividends_have_distinct_diagnostic(caplog):
     s = source({})
     assert s._annual_dividends('600900', 2023, 2024, []) == {}
     assert 'reason=no_implemented_payout' in caplog.text
+
+
+def test_report_busy_retries_only_same_page_and_preserves_failure(monkeypatch):
+    from app.services.cash_cow_source import CashCowReportBusy
+    from app.services.collection_errors import safe_error
+    monkeypatch.setattr('app.services.cash_cow_source.time.sleep', lambda _: None)
+    busy = dict(success=False, result=None, code=9701, message='服务器繁忙')
+    payload = report([dict(SECUCODE='600900.SH', SECURITY_CODE='600900',
+                           REPORT_DATE='2025-12-31', CURRENCY='CNY', REPORT_TYPE='年报',
+                           PARENTNETPROFIT=10, NETCASH_OPERATE_PK=20, KCFJCXSYJLR=9)])
+    calls = []
+    def handler(request):
+        calls.append(request.url.params['pageNumber'])
+        return httpx.Response(200, json=busy if len(calls) < 3 else payload)
+    s = EastmoneyCashCowSource(httpx.Client(transport=httpx.MockTransport(handler)))
+    assert s.financials(2025)['600900']['net_profit'] == 10
+    assert calls == ['1', '1', '1']
+    calls.clear()
+    def always_busy(request):
+        calls.append(request.url.params['pageNumber'])
+        return httpx.Response(200, json=busy)
+    s = EastmoneyCashCowSource(httpx.Client(transport=httpx.MockTransport(always_busy)))
+    with pytest.raises(CashCowReportBusy) as exc:
+        s.financials(2025)
+    assert calls == ['1', '1', '1']
+    assert '9701' in safe_error(exc.value, code='cash_cow_report_busy')['message']

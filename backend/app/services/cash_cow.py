@@ -275,7 +275,7 @@ class CashCowScreen:
     @notify_collection('cash_cow')
     def _collect(self, lock, state, moment):
         from app.services.cash_cow_combined import CombinedCashCowSource
-        from app.services.cash_cow_source import CashCowSourceError
+        from app.services.cash_cow_source import CashCowReportBusy, CashCowSourceError
         marker = self.cancel_path(state)
         assert marker is not None
         slot = state.get('current_scheduled_slot')
@@ -460,7 +460,8 @@ class CashCowScreen:
         except Exception as exc:
             run_outcome = 'publication_pending' if pending_status() else 'failed'
             run_error = safe_error(exc, stage=error_stage, operation=state.get('database_phase'),
-                                   trade_date=state.get('target_date'))
+                                   trade_date=state.get('target_date'),
+                                   code='cash_cow_report_busy' if isinstance(exc, CashCowReportBusy) else None)
             LOG.error('Cash cow screen failed details=%s', diagnostic_details(exc))
             state.update(stage='更新失败，保留上次结果',
                          error=str(exc) if isinstance(exc, CashCowSourceError) else '筛选暂未完成，请稍后重试。')

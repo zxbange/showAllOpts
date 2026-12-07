@@ -368,6 +368,12 @@ class DividendPublicSource(EastmoneyCashCowSource):
         try:
             verify_equity_events(proposals, rows, self.day, getattr(self, 'listed_dates', {}))
         except ProposalError as exc:
+            # The verifier constructs this exact message from validated public
+            # fields. Never log arbitrary provider text or exception arguments.
+            match = re.fullmatch(r'权益变动原因或每股基准无法核验：(\d{6}\.(?:SH|SZ|BJ)) (\d{4}-\d{2}-\d{2})(?: 00:00:00)?', str(exc))
+            if match:
+                LOG.warning('Dividend equity verification failed symbol=%s event_date=%s',
+                            match[1], match[2])
             raise DividendSourceError(str(exc)) from None
 
     def on_progress(self, stage, processed=None, total=None):

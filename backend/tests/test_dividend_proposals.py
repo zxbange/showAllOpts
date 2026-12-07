@@ -231,3 +231,34 @@ def test_catl_restricted_share_vesting_and_exercise_are_not_a_split():
             verify_equity_events(proposal, [base, bonus, previous, dict(event, **changed)], DAY)
     with pytest.raises(ProposalError):
         verify_equity_events(proposal, [base, bonus, dict(previous, TOTAL_SHARES=4559858524), event], DAY)
+
+
+def test_audited_registration_date_bonus_alias():
+    from app.services.dividend_proposals import verify_equity_events
+    symbol = '603201.SH'
+    proposal = {symbol: dict(fiscal_year=2025, annual_dps={2025: Decimal('0.347')},
+                             share_actions={'2024-07-01': '1.4', '2025-07-11': '1.2'})}
+    def row(day, total, reason):
+        return dict(SECUCODE=symbol, END_DATE=day, TOTAL_SHARES=total, CHANGE_REASON=reason)
+    base = row('2022-12-31', 79493334, '首发A股上市')
+    # 2023 stock bonus is also inside the audited interval.
+    proposal[symbol]['share_actions']['2023-06-12'] = '1.4'
+    rows = [base, row('2023-06-12', 111290668, '转增股上市'),
+            row('2023-11-13', 112840668, '限制性股票'),
+            row('2024-06-17', 112810668, '回购'),
+            row('2024-06-28', 157934935, '转增股上市,其他变动原因'),
+            row('2024-10-18', 157822935, '回购'),
+            row('2024-12-20', 158365435, '限制性股票'),
+            row('2025-07-11', 190038522, '转增股上市')]
+    verify_equity_events(proposal, rows, DAY)
+    for changed in ({'TOTAL_SHARES': 157934936}, {'CHANGE_REASON': '转增股上市,未知原因'},
+                    {'END_DATE': '2024-06-27'}):
+        bad = list(rows)
+        bad[4] = dict(bad[4], **changed)
+        with pytest.raises(ProposalError):
+            verify_equity_events(proposal, bad, DAY)
+    with pytest.raises(ProposalError):
+        verify_equity_events(proposal, rows + [row('2024-07-01', 157934935, '转增股上市')], DAY)
+    proposal[symbol]['share_actions']['2024-07-01'] = '1.5'
+    with pytest.raises(ProposalError):
+        verify_equity_events(proposal, rows, DAY)
