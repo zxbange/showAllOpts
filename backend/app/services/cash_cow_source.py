@@ -273,11 +273,15 @@ class EastmoneyCashCowSource:
     def _rows_uncached(self, report, filter_text, key, sort='SECURITY_CODE', columns='ALL'):
         rows, seen, total, pages = [], set(), None, None
         page = 1
+        # Production probe: the annual financial report returned 9701 at
+        # page sizes 500 and 100, but returned data at 50. Other reports retain
+        # their existing page size. Keep one size throughout a complete query.
+        page_size = 50 if report == 'RPT_F10_FINANCE_MAINFINADATA' else 500
         while True:
             endpoint = ('https://datacenter.eastmoney.com/securities/api/data/v1/get'
                         if report in ('RPT_F10_DIVIDEND_MAIN', 'RPT_F10_EH_EQUITY') else DATACENTER)
             params = dict(reportName=report, columns=columns,
-                filter=filter_text, pageNumber=page, pageSize=500,
+                filter=filter_text, pageNumber=page, pageSize=page_size,
                 sortColumns=sort, sortTypes='1', source='WEB', client='WEB')
             for attempt in range(1, 4):
                 self.check_cancel()
@@ -303,14 +307,14 @@ class EastmoneyCashCowSource:
             if (type(count) is not int or type(page_count) is not int or count < 0
                     or not 0 <= page_count <= 1000 or not isinstance(batch, list)):
                 raise CashCowSourceError('数据源分页元数据异常')
-            expected_pages = (count + 499) // 500
+            expected_pages = (count + page_size - 1) // page_size
             if page_count != expected_pages and not (count == 0 and page_count == 1):
                 raise CashCowSourceError('数据源分页总数不一致')
             if total is None:
                 total, pages = count, page_count
             if (total, pages) != (count, page_count):
                 raise CashCowSourceError('采集期间数据总数变化，请重新采集')
-            if len(batch) != min(500, max(0, count - (page - 1) * 500)):
+            if len(batch) != min(page_size, max(0, count - (page - 1) * page_size)):
                 raise CashCowSourceError('数据源分页不完整')
             for row in batch:
                 if not isinstance(row, dict):
@@ -449,7 +453,7 @@ class EastmoneyCashCowSource:
         raise CashCowSourceError('备用股票列表超过分页上限')
 
     def _annual(self, report, year, codes):
-        # Annual batches are bounded to 500 rows/page and contain delisted and
+        # Annual batches use report-specific bounded pages and contain delisted and
         # non-A-share issuers. Caller intersects the current quote universe.
         if codes is not None and 200 < len(codes) <= 2000:
             unique_codes = list(dict.fromkeys(codes))

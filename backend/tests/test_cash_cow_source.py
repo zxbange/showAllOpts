@@ -32,6 +32,7 @@ def test_pagination_complete():
     calls = []
     def handler(request):
         page = int(request.url.params['pageNumber'])
+        assert request.url.params['pageSize'] == '500'
         calls.append(page)
         rows = [dict(SECUCODE=f'{i:06}.SH', SECURITY_CODE=f'{i:06}', REPORT_DATE='2024-12-31')
                 for i in (range(500) if page == 1 else [500])]
@@ -427,3 +428,42 @@ def test_report_busy_retries_only_same_page_and_preserves_failure(monkeypatch):
         s.financials(2025)
     assert calls == ['1', '1', '1']
     assert '9701' in safe_error(exc.value, code='cash_cow_report_busy')['message']
+
+
+@pytest.mark.parametrize('fault', [None, 'short', 'duplicate', 'count_change', 'wrong_pages'])
+def test_financial_report_uses_50_rows_and_validates_every_page(fault, tmp_path):
+    calls = []
+    rows = [dict(SECUCODE=f'{i:06}.SH', SECURITY_CODE=f'{i:06}',
+                 REPORT_DATE='2025-12-31', CURRENCY='CNY', REPORT_TYPE='年报',
+                 PARENTNETPROFIT=10, NETCASH_OPERATE_PK=20, KCFJCXSYJLR=9)
+            for i in range(103)]
+
+    def handler(request):
+        assert request.url.params['pageSize'] == '50'
+        page = int(request.url.params['pageNumber'])
+        calls.append(page)
+        batch = rows[(page - 1) * 50:page * 50]
+        count, pages = 103, 3
+        if page == 2:
+            if fault == 'short':
+                batch = batch[:-1]
+            elif fault == 'duplicate':
+                batch = [rows[0], *batch[1:]]
+            elif fault == 'count_change':
+                count = 104
+            elif fault == 'wrong_pages':
+                pages = 2
+        return httpx.Response(200, json=dict(success=True,
+            result=dict(count=count, pages=pages, data=batch)))
+
+    s = EastmoneyCashCowSource(httpx.Client(transport=httpx.MockTransport(handler)),
+                               cache_dir=tmp_path)
+    if fault:
+        with pytest.raises(CashCowSourceError):
+            s.financials(2025)
+        assert calls == [1, 2]
+        assert not list(tmp_path.glob('*.json'))
+    else:
+        assert len(s.financials(2025)) == 103
+        assert calls == [1, 2, 3]
+        assert len(list(tmp_path.glob('*.json'))) == 1
