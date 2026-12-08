@@ -285,10 +285,11 @@ class DividendCollection:
         from app.services.earnings_schedule import (
             acquire_execution,
             earnings_due_day,
+            earnings_live_target_available,
             earnings_not_due_message,
         )
-        # The application-wired public source can only observe today's
-        # universe. Explicit adapter injection also supports historical fixtures.
+        # Live feeds can observe the last session until a new session starts.
+        # Explicit adapter injection also supports historical fixtures.
         current_only = self.source_factory is None
         due_day = earnings_due_day(self.settings, moment) if current_only else None
         lock = acquire_execution(self.settings, self.acquire)
@@ -302,11 +303,11 @@ class DividendCollection:
             restored = slot is None and restore_manual_publication(self, 'pending', state)
             pending = self.pending()
             if current_only and (due_day is None or (pending and pending[1]['meta']['trade_date'] > due_day)
-                                 or (not pending and due_day != moment.date())):
+                                 or (not pending and not earnings_live_target_available(moment, due_day))):
                 if restored:
                     quarantine_publication(self, 'pending', state)
                 raise DividendCollectionError(earnings_not_due_message(due_day))
-            if not pending and moment.hour < 16:
+            if not pending and not current_only and moment.hour < 16:
                 raise DividendCollectionError('当日数据须在16:00后采集；不使用实时状态回填历史。')
             recovered_older = (state.get('stage') == 'complete' and
                                isinstance(state.get('result_date'), str) and
@@ -315,6 +316,7 @@ class DividendCollection:
                 lock.release()
                 return False
             state.update(run_id=uuid.uuid4().hex, active=True, stage='collecting', error=None,
+                         due_day=(due_day or moment.date()).isoformat(),
                          processed=None, total=None, failed_stage=None, stage_started_at=datetime.now(CHINA).isoformat(),
                          last_attempt_at=moment.isoformat(), database_committed=False, commit_unconfirmed=False,
                          written=0, database_attempt=1, current_slot=slot, scheduled_slot=slot or state.get('scheduled_slot'))
@@ -415,12 +417,12 @@ class DividendCollection:
                              'changed_count' in pending[1]) is True,
                              commit_unconfirmed=pending[1].get('commit_unconfirmed') is True)
             else:
-                target_date = moment.date()
+                target_date = date.fromisoformat(state.get('due_day', moment.date().isoformat()))
                 error_phase = 'fetch'
                 with self.client_factory() as client:
                     from app.services.dividend_public_source import DividendPublicSource
                     source = (self.source_factory or DividendPublicSource)(client, settings=self.settings,
-                        as_of=moment.date(), cache_dir=self.root / 'source-cache', check_cancel=check)
+                        as_of=target_date, cache_dir=self.root / 'source-cache', check_cancel=check)
                     if isinstance(source, DividendPublicSource):
                         source.on_progress = progress
                     meta, records = source.collect()
@@ -428,7 +430,7 @@ class DividendCollection:
                 error_phase = 'validate'
                 progress('validating')
                 validate_result(meta, records)
-                if meta['trade_date'] != moment.date():
+                if meta['trade_date'] != target_date:
                     raise DividendCollectionError('Source date does not match collection date')
                 self.stage(target, meta, records)
             error_phase = 'database_write'

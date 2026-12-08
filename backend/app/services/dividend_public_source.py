@@ -381,8 +381,10 @@ class DividendPublicSource(EastmoneyCashCowSource):
 
     def collect(self):
         moment = datetime.now(CHINA)
-        if self.day != moment.date() or moment.time() < daytime(16):
-            raise DividendSourceError('公开筛选仅支持当日收盘后；历史请使用聚宽恢复。')
+        from app.services.earnings_schedule import earnings_live_target_available
+        if not earnings_live_target_available(moment, self.day):
+            raise DividendSourceError('实时源不能核验该历史交易日；历史请使用聚宽恢复。')
+        self.require_exact_quote_date = self.day != moment.date()
         self.on_progress('universe')
         all_rows = self.mapped(self.ash('reference/stocks', {'list_status': 'L'}))
         if not all_rows or any(row.get('list_status') != 'L' for row in all_rows.values()):

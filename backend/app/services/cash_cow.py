@@ -10,7 +10,7 @@ import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from time import monotonic
 
 import httpx
@@ -198,6 +198,7 @@ class CashCowScreen:
             EarningsNotDue,
             acquire_execution,
             earnings_due_day,
+            earnings_live_target_available,
             earnings_not_due_message,
         )
         moment = moment or now()
@@ -232,7 +233,7 @@ class CashCowScreen:
                 ).fetchone() else None)
             if current_only and (due_day is None or (pending and (not isinstance(pending[0], str)
                                                                 or pending[0] > due_day.isoformat()))
-                                 or (not pending and due_day != moment.date())):
+                                 or (not pending and not earnings_live_target_available(moment, due_day))):
                 if restored:
                     quarantine_publication(self, 'public_publication', state)
                 raise EarningsNotDue(earnings_not_due_message(due_day))
@@ -404,16 +405,19 @@ class CashCowScreen:
                 state.update(active=True, processed=0, total=None, stage='读取本期公开数据')
                 self.write_state(state)
             error_stage = 'fetch'
-            state.update(target_date=moment.date().isoformat(), database_committed=False,
+            target_day = date.fromisoformat(state.get('due_day', moment.date().isoformat()))
+            state.update(target_date=target_day.isoformat(), database_committed=False,
                          database_commit_uncertain=False, publication_pending=False,
                          changed_count_unconfirmed=False, pending_run_id=None,
                          database_phase=None, database_retry_attempt=1)
             self.write_state(state)
-            end_year = moment.astimezone(CHINA).year - 1
+            end_year = target_day.year - 1
             with self.client_factory() as client:
                 source = (self.source_factory or (lambda client, **kw: CombinedCashCowSource(client, settings=self.settings, **kw)))(client, check_cancel=check_cancel,
-                    as_of=moment.astimezone(CHINA).date(), progress=progress,
+                    as_of=target_day, progress=progress,
                     cache_dir=self.root / 'source-cache')
+                if self.source_factory is None and target_day != moment.date():
+                    source.require_exact_quote_date = True
                 error_stage = 'fetch'
                 items, outcomes, stocks = screen_cash_cows(source, end_year, progress, check_cancel)
                 check_cancel()
@@ -433,7 +437,7 @@ class CashCowScreen:
                     excluded = sum(value == 'excluded' for value in outcomes[period].values())
                     insufficient = sum(value == 'insufficient' for value in outcomes[period].values())
                     old = previous.get(period, {})
-                    snapshot = dict(as_of=moment.astimezone(CHINA).date().isoformat(), updated_at=updated_at,
+                    snapshot = dict(as_of=target_day.isoformat(), updated_at=updated_at,
                         run_id=state['run_id'], previous_updated_at=old.get('updated_at'),
                         previous_previous_updated_at=old.get('previous_updated_at'),
                         years=period, start_year=end_year - period + 1, end_year=end_year,

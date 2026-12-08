@@ -83,6 +83,7 @@ class EastmoneyCashCowSource:
         self.financial_metadata = {}
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         self.last_request = 0.0
+        self.require_exact_quote_date = False
 
     def _cache_path(self, kind, parameters):
         if self.cache_dir is None:
@@ -432,7 +433,8 @@ class EastmoneyCashCowSource:
                 # Deliberately conservative during long holidays: do not use a
                 # week-old response as proof of a current list. These dates are
                 # quote freshness, not a historical membership guarantee.
-                if (not 0 <= (today - stamp).days <= 7
+                if (self.require_exact_quote_date and stamp != today
+                        or not 0 <= (today - stamp).days <= 7
                         or quote_date is not None and stamp != quote_date):
                     raise CashCowSourceError('备用股票列表已过期或日期不一致')
                 quote_date, previous = stamp, code

@@ -21,7 +21,7 @@ def settings(tmp_path):
 @pytest.mark.parametrize('ts, cutoff', [
     ('2026-11-24T16:00:00', '2026-11-23'),
     ('2026-11-24T22:59:59', '2026-11-23'),
-    ('2026-11-28T23:00:00', '2026-11-27'),
+    ('2026-11-24T09:15:00', '2026-11-23'),
 ])
 def test_current_sources_do_not_fetch_today_or_guess_yesterday(settings, monkeypatch, ts, cutoff):
     monkeypatch.setattr(earnings_schedule, 'task_config',
@@ -161,3 +161,25 @@ def test_early_recovery_requires_pending_payload_on_or_before_due_day(settings, 
             service.refresh(background=False, moment=moment)
         assert not fetched
     assert not service.running()
+
+
+@pytest.mark.parametrize('collection', [DividendCollection, CashCowScreen])
+@pytest.mark.parametrize('ts, expected', [
+    ('2026-11-24T00:30:00', '2026-11-23'),
+    ('2026-11-24T09:14:59', '2026-11-23'),
+    ('2026-11-28T23:00:00', '2026-11-27'),
+    ('2026-11-30T09:14:59', '2026-11-27'),
+])
+def test_manual_last_due_day_before_next_market_opens(settings, monkeypatch, collection, ts, expected):
+    monkeypatch.setattr(earnings_schedule, 'task_config',
+                        lambda *_: {'times': ['23:00'], 'enabled': False})
+    service = collection(settings)
+    observed = []
+
+    def collected(lock, state, moment):
+        observed.append(state['due_day'])
+        lock.release()
+
+    monkeypatch.setattr(service, '_collect', collected)
+    assert service.refresh(background=False, moment=at(ts))
+    assert observed == [expected]

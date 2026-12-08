@@ -467,3 +467,20 @@ def test_financial_report_uses_50_rows_and_validates_every_page(fault, tmp_path)
         assert len(s.financials(2025)) == 103
         assert calls == [1, 2, 3]
         assert len(list(tmp_path.glob('*.json'))) == 1
+
+
+def test_overnight_selector_requires_exact_target_quote_date(monkeypatch):
+    from app.services import cash_cow_source as module
+    monkeypatch.setattr(module, 'SELECTOR_PAGE_SIZE', 3)
+    obj = module.EastmoneyCashCowSource(None, as_of='2026-11-23')
+    obj.require_exact_quote_date = True
+    rows = [dict(SECUCODE=s, SECURITY_CODE=s[:6], SECURITY_NAME_ABBR='Test',
+                 LISTING_DATE='2020-01-01', MAX_TRADE_DATE='2026-11-23')
+            for s in ('000001.SZ', '600900.SH', '920001.BJ')]
+    obj._get = lambda *_: dict(success=True, code=0,
+        result=dict(currentpage=1, nextpage=False, data=rows))
+    assert len(obj._selector_universe()) == 3
+    for stamp in ('2026-11-20', '2026-11-24'):
+        rows[0]['MAX_TRADE_DATE'] = stamp
+        with pytest.raises(CashCowSourceError, match='日期不一致'):
+            obj._selector_universe()
