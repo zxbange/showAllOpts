@@ -89,12 +89,13 @@ def test_missing_proposal_source_cannot_publish():
 
 
 @pytest.mark.parametrize('young_side', [None, 'asharehub', 'eastmoney_selector'])
-def test_collect_complete_current_day_and_missing_nonpaused_valuation(monkeypatch, young_side):
+@pytest.mark.parametrize('overnight', [False, True])
+def test_collect_complete_current_day_and_missing_nonpaused_valuation(monkeypatch, young_side, overnight):
     from datetime import datetime
     import app.services.dividend_public_source as module
     class Clock(datetime):
         @classmethod
-        def now(cls, tz=None):return cls(2026,11,16,23,0,tzinfo=tz)
+        def now(cls, tz=None):return cls(2026,11,17,0,30,tzinfo=tz) if overnight else cls(2026,11,16,23,0,tzinfo=tz)
     monkeypatch.setattr(module,'datetime',Clock)
     source=object.__new__(DividendPublicSource)
     source.enrich_history=lambda records: None
@@ -122,6 +123,8 @@ def test_collect_complete_current_day_and_missing_nonpaused_valuation(monkeypatc
     source.fiscal_cash=dividends
     independent[0]['name'] = 'Bank新简称'
     meta,records=source.collect()
+    assert meta['trade_date'] == DAY
+    assert source.require_exact_quote_date is overnight
     assert meta['eligible_count']==1 and meta['value_count']==1
     assert records[0]['method']=='bank' and records[0]['dividend_cash_1y'] is None
     independent[0]['name'] = 'ＳＴ Bank'

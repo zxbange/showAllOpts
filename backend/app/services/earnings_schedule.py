@@ -46,9 +46,20 @@ def earnings_due_day(settings, moment):
     return due.date() if due else None
 
 
+def earnings_live_target_available(moment, day):
+    """Live feeds can still describe the last session until a new session starts."""
+    from app.services.collection_calendar import latest_due_slot, trading_day
+    if day is None:
+        return False
+    local = moment.astimezone(CHINA)
+    latest = latest_due_slot(local, ['09:15'], is_open=trading_day)
+    return (latest is not None and latest.date() == day
+            and (day < local.date() or local.hour >= 16))
+
+
 def earnings_not_due_message(day):
     target = day.isoformat() if day else '暂无已核验交易日'
-    return (f'计划采集截止：{target}。当前接口不能重建历史快照，'
+    return (f'计划采集截止：{target}。当前实时接口已无法核验该交易日快照，'
             '本次未请求当天数据，保留已有结果。请在下一次计划到期后重试。')
 
 
