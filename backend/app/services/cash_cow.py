@@ -276,7 +276,11 @@ class CashCowScreen:
     @notify_collection('cash_cow')
     def _collect(self, lock, state, moment):
         from app.services.cash_cow_combined import CombinedCashCowSource
-        from app.services.cash_cow_source import CashCowReportBusy, CashCowReportChanged, CashCowSourceError
+        from app.services.cash_cow_source import (
+            CashCowReportBusy,
+            CashCowReportChanged,
+            CashCowSourceError,
+        )
         marker = self.cancel_path(state)
         assert marker is not None
         slot = state.get('current_scheduled_slot')
