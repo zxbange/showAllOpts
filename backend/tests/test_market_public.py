@@ -346,7 +346,8 @@ def test_factor_cache_valid_for_short_window_refreshes_for_longer_window(tmp_pat
 def test_failed_official_count_preserves_verified_archive_for_retry():
     from app.services.market_diagnostics import source_failure_context, source_failure_details
     provider = make_provider()
-    m = member(); m['board'] = '8'
+    m = member()
+    m['board'] = '8'
     provider.master.fetch = lambda day: {'date': str(day), 'rows': [m], 'expected_count': 1,
         'evidence': {'membership_verified': False, 'source_counts_verified': True,
                      'listing_dates_verified': True, 'current_catalogue_verified': True,
