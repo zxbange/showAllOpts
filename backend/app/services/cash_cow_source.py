@@ -48,6 +48,10 @@ class CashCowReportBusy(CashCowSourceError):
     """The provider explicitly returned business code 9701."""
 
 
+class CashCowReportChanged(CashCowSourceError):
+    """Provider count changed during pagination; discard the incomplete report."""
+
+
 def cash_rate(text):
     # Only a cash distribution, optionally followed by a tax description.
     match = re.fullmatch(r'\s*10派([0-9]+(?:\.[0-9]+)?)元(?:[（(]含税[^()（）]*[)）])?\s*', text)
@@ -264,8 +268,20 @@ class EastmoneyCashCowSource:
             if (all(keys) and len(set(keys)) == len(keys) and
                     (not expected or all(str(r.get('REPORT_DATE') or '')[:10] == expected.group(1) for r in cached))):
                 return cached
-        rows = self._rows_uncached(report, filter_text, key, sort, columns)
         expected = re.search(r"REPORT_DATE='(\d{4}-12-31)'", filter_text)
+        for attempt in range(1, 3):
+            self.check_cancel()
+            try:
+                rows = self._rows_uncached(report, filter_text, key, sort, columns)
+                break
+            except CashCowReportChanged:
+                if attempt == 2:
+                    raise
+                LOG.warning('Cash cow report restarting report=%s year=%s attempt=2/2',
+                            report, expected.group(1) if expected else '-')
+                for _ in range(20):
+                    self.check_cancel()
+                    time.sleep(.1)
         if expected and any(str(r.get('REPORT_DATE') or '')[:10] != expected.group(1) for r in rows):
             raise CashCowSourceError('年度报表日期缺失或与请求年份不符')
         self._save_cache('rows', parameters, rows)
@@ -314,7 +330,10 @@ class EastmoneyCashCowSource:
             if total is None:
                 total, pages = count, page_count
             if (total, pages) != (count, page_count):
-                raise CashCowSourceError('采集期间数据总数变化，请重新采集')
+                LOG.warning('Cash cow report count changed report=%s page=%s expected_count=%s '
+                            'actual_count=%s expected_pages=%s actual_pages=%s',
+                            report, page, total, count, pages, page_count)
+                raise CashCowReportChanged('采集期间数据总数变化，未发布不完整报表。')
             if len(batch) != min(page_size, max(0, count - (page - 1) * page_size)):
                 raise CashCowSourceError('数据源分页不完整')
             for row in batch:

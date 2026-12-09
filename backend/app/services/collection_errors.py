@@ -6,6 +6,8 @@ import re
 MESSAGES = {
     'timeout': '操作超时，请稍后重试。',
     'database_error': '数据库操作失败，请检查数据库连接与服务状态。',
+    'cash_cow_report_changed': '东方财富报表分页总数变化，重新读取后仍不一致，保留原结果。',
+    'cash_cow_source_invalid': '奶牛股数据源异常或完整性校验未通过，保留原结果。',
     'cash_cow_report_busy': '东方财富报表服务器繁忙（9701），三次尝试未成功。',
     'invalid_data': '数据校验未通过，未将不完整数据作为成功结果。',
     'network_error': '数据源连接失败，请稍后重试。',
