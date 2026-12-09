@@ -15,7 +15,7 @@ import httpx
 _SOURCES = frozenset({
     'eastmoney_dated_universe', 'eastmoney_listing_metadata', 'asharehub_listing_metadata',
     'exchange_master', 'sse_current', 'sse_delisted', 'szse_current', 'szse_cdr',
-    'szse_delisted', 'szse_listing_suspended',
+    'szse_delisted', 'szse_listing_suspended', 'sse_daily_counts', 'szse_daily_counts',
     'tdx_daily_archive', 'asharehub_technical_factors_pro', 'asharehub_daily',
 })
 _STAGES = frozenset({
@@ -33,7 +33,8 @@ _CODES = frozenset({
     'invalid_name', 'invalid_page', 'invalid_symbol', 'invalid_type',
     'invalid_universe', 'invalid_workbook', 'missing_market', 'network_error',
     'rate_limited', 'request_deadline', 'catalogue_deadline', 'response_too_large',
-    'invalid_tdx_archive', 'snapshot_invalid',
+    'invalid_tdx_archive', 'snapshot_invalid', 'invalid_report', 'duplicate_category',
+    'count_date_mismatch', 'missing_category', 'unsupported_historical_schema',
 })
 _TRANSPORT_TYPES = (
     (httpx.ConnectTimeout, 'connect_timeout'),

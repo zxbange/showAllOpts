@@ -15,6 +15,7 @@ import re
 
 import httpx
 
+from app.services.market_diagnostics import record_http_failure, source_failure_context
 from app.services.market_sina import SinaDataError, SinaRateLimitError, _day
 
 
@@ -117,8 +118,9 @@ class ExchangeDailyCounts:
             response = self.client.get(url, params=params, timeout=self.timeout,
                                        headers={'Referer': referer, 'User-Agent': 'Mozilla/5.0'},
                                        follow_redirects=False)
-        except httpx.HTTPError:
-            raise SinaDataError('交易所统计接口网络请求失败。', code='network_error') from None
+        except httpx.HTTPError as error:
+            raise record_http_failure(error, SinaDataError(
+                '交易所统计接口网络请求失败。', code='network_error')) from None
         if response.status_code in (403, 429):
             raise SinaRateLimitError(response.status_code,
                                      retry_after=response.headers.get('Retry-After'))
@@ -136,14 +138,20 @@ class ExchangeDailyCounts:
 
     def fetch(self, day):
         day = _day(day)
-        sse, sse_evidence = self._request(self.sse_url, {
-            'sqlId': SSE_SQL_ID, 'PRODUCT_CODE': '01,02,03,11,17',
-            'type': 'inParams', 'SEARCH_DATE': day.isoformat()}, 'https://www.sse.com.cn/')
-        counts = _sse(sse, day)
-        szse, szse_evidence = self._request(self.szse_url, {
-            'SHOWTYPE': 'JSON', 'CATALOGID': '1803_sczm',
-            'txtQueryDate': day.isoformat(), 'TABKEY': 'tab1'}, 'https://www.szse.cn/')
-        counts.update(_szse(szse, day))
+        with source_failure_context(source_id='sse_daily_counts'):
+            with source_failure_context(stage='request'):
+                sse, sse_evidence = self._request(self.sse_url, {
+                    'sqlId': SSE_SQL_ID, 'PRODUCT_CODE': '01,02,03,11,17',
+                    'type': 'inParams', 'SEARCH_DATE': day.isoformat()}, 'https://www.sse.com.cn/')
+            with source_failure_context(stage='rows_validation', status_code=sse_evidence['status_code']):
+                counts = _sse(sse, day)
+        with source_failure_context(source_id='szse_daily_counts'):
+            with source_failure_context(stage='request'):
+                szse, szse_evidence = self._request(self.szse_url, {
+                    'SHOWTYPE': 'JSON', 'CATALOGID': '1803_sczm',
+                    'txtQueryDate': day.isoformat(), 'TABKEY': 'tab1'}, 'https://www.szse.cn/')
+            with source_failure_context(stage='rows_validation', status_code=szse_evidence['status_code']):
+                counts.update(_szse(szse, day))
         return {'date': day.isoformat(), 'counts': counts, 'verified': True,
                 'evidence': {'sse': sse_evidence, 'szse': szse_evidence,
                              'target_date_verified': True, 'membership_verified': False,

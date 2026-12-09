@@ -341,3 +341,38 @@ def test_factor_cache_valid_for_short_window_refreshes_for_longer_window(tmp_pat
     p._adjust(symbol, date(2026, 10, 21), None)
     adjusted, _ = p._adjust(symbol, date(2026, 10, 1), None)
     assert len(calls) == 2 and adjusted(DAY, Decimal('10')) == 5
+
+
+def test_failed_official_count_preserves_verified_archive_for_retry():
+    from app.services.market_diagnostics import source_failure_context, source_failure_details
+    provider = make_provider()
+    m = member()
+    m['board'] = '8'
+    provider.master.fetch = lambda day: {'date': str(day), 'rows': [m], 'expected_count': 1,
+        'evidence': {'membership_verified': False, 'source_counts_verified': True,
+                     'listing_dates_verified': True, 'current_catalogue_verified': True,
+                     'snapshot_date': '2026-11-11'}}
+    calls, invalidated, count_calls = [], [], []
+    original = provider.archives.fetch
+    provider.archives.fetch = lambda day: (calls.append(day), original(day))[1]
+    provider.archives.invalidate = invalidated.append
+
+    def counts(day):
+        count_calls.append(day)
+        if len(count_calls) == 1:
+            with source_failure_context(source_id='sse_daily_counts', stage='request'):
+                raise SinaDataError('synthetic outage', code='network_error')
+        return {'date': str(day), 'verified': True,
+                'counts': {'sse_main_a': 0, 'sse_star': 1, 'szse_main_a': 0, 'szse_chinext': 0}}
+
+    provider.counts = SimpleNamespace(fetch=counts)
+    with pytest.raises(SinaDataError) as exc:
+        provider.fetch_universe(DAY)
+    assert exc.value.code == 'historical_count_unavailable'
+    assert 'source_id=sse_daily_counts' in source_failure_details(exc.value)
+    assert invalidated == []
+    assert DAY in provider._daily
+    snapshot = provider.fetch_universe(DAY)
+    assert snapshot['universe_evidence']['historical_reconstruction_verified'] is True
+    assert calls == [DAY] and count_calls == [DAY, DAY]
+    assert invalidated == []
