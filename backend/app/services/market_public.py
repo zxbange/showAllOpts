@@ -510,14 +510,19 @@ class PublicMarketProvider(SinaMarketProvider):
         except SinaDataError as error:
             if error.code == 'unsupported_historical_schema':
                 raise
-            raise SinaDataError('目标日交易所分类统计未通过校验。', code='historical_count_unavailable') from error
+            raise copy_source_failure(error, SinaDataError(
+                '目标日交易所分类统计未通过校验。', code='historical_count_unavailable')) from error
 
     def fetch_universe(self, day):
         try:
             return self._fetch_universe(day)
         except (MarketDependencyError, SinaRateLimitError):
             raise
-        except (SinaDataError, ValueError):
+        except (SinaDataError, ValueError) as error:
+            # A failed independent official count is not evidence that the
+            # already verified daily archive is corrupt. Preserve both caches.
+            if getattr(error, 'code', None) in ('historical_count_unavailable', 'unsupported_historical_schema'):
+                raise
             invalidate = getattr(self.archives, 'invalidate', None)
             if callable(invalidate):
                 invalidate(_day(day))

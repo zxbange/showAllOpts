@@ -209,3 +209,25 @@ def test_separate_sme_board_requires_verified_historical_grouping(label):
     with pytest.raises(SinaDataError) as error:
         fetch(second=payload, day='2018-01-02')
     assert error.value.code == 'unsupported_historical_schema'
+
+
+@pytest.mark.parametrize('failing_call,source_id', [(1, 'sse_daily_counts'), (2, 'szse_daily_counts')])
+def test_count_network_diagnostics_identify_exchange_without_raw_error(failing_call, source_id):
+    from app.services.market_diagnostics import source_failure_details
+    calls = []
+
+    def serve(request):
+        calls.append(request)
+        if len(calls) == failing_call:
+            raise httpx.ReadTimeout('private synthetic error', request=request)
+        return httpx.Response(200, json=sse())
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        with pytest.raises(SinaDataError) as error:
+            ExchangeDailyCounts(client).fetch('2026-11-06')
+    details = source_failure_details(error.value)
+    assert f'source_id={source_id}' in details
+    assert 'source_stage=request' in details
+    assert 'transport_category=read_timeout' in details
+    assert 'private synthetic error' not in details
+    assert len(calls) == failing_call
