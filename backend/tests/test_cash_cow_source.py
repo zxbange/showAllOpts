@@ -431,7 +431,8 @@ def test_report_busy_retries_only_same_page_and_preserves_failure(monkeypatch):
 
 
 @pytest.mark.parametrize('fault', [None, 'short', 'duplicate', 'count_change', 'wrong_pages'])
-def test_financial_report_uses_50_rows_and_validates_every_page(fault, tmp_path):
+def test_financial_report_uses_50_rows_and_validates_every_page(fault, tmp_path, monkeypatch):
+    monkeypatch.setattr('app.services.cash_cow_source.time.sleep', lambda _: None)
     calls = []
     rows = [dict(SECUCODE=f'{i:06}.SH', SECURITY_CODE=f'{i:06}',
                  REPORT_DATE='2025-12-31', CURRENCY='CNY', REPORT_TYPE='年报',
@@ -461,7 +462,7 @@ def test_financial_report_uses_50_rows_and_validates_every_page(fault, tmp_path)
     if fault:
         with pytest.raises(CashCowSourceError):
             s.financials(2025)
-        assert calls == [1, 2]
+        assert calls == ([1, 2, 1, 2] if fault == 'count_change' else [1, 2])
         assert not list(tmp_path.glob('*.json'))
     else:
         assert len(s.financials(2025)) == 103
@@ -484,3 +485,34 @@ def test_overnight_selector_requires_exact_target_quote_date(monkeypatch):
         rows[0]['MAX_TRADE_DATE'] = stamp
         with pytest.raises(CashCowSourceError, match='日期不一致'):
             obj._selector_universe()
+
+
+def test_report_count_change_restarts_without_mixing_records(tmp_path, monkeypatch, caplog):
+    from app.services.cash_cow_source import CashCowReportChanged
+    from app.services.collection_errors import safe_error
+    monkeypatch.setattr('app.services.cash_cow_source.time.sleep', lambda _: None)
+    calls = []
+
+    def handler(request):
+        page = int(request.url.params['pageNumber'])
+        calls.append(page)
+        # First snapshot has 51 records, but the second page reports 52.
+        # Restart gets an entirely different, stable 52-record snapshot.
+        count = 51 if len(calls) == 1 else 52
+        offset = 0 if len(calls) <= 2 else 100
+        rows = [dict(SECUCODE=f'{i+offset:06}.SH', SECURITY_CODE=f'{i+offset:06}',
+                     REPORT_DATE='2025-12-31', CURRENCY='CNY', REPORT_TYPE='年报',
+                     PARENTNETPROFIT=10, NETCASH_OPERATE_PK=20, KCFJCXSYJLR=9)
+                for i in range((page-1)*50, min(page*50, count))]
+        return httpx.Response(200, json=dict(success=True,
+            result=dict(count=count, pages=2, data=rows)))
+
+    s = EastmoneyCashCowSource(httpx.Client(transport=httpx.MockTransport(handler)),
+                               cache_dir=tmp_path)
+    result = s.financials(2025)
+    assert calls == [1, 2, 1, 2]
+    assert set(result) == {f'{i:06}' for i in range(100, 152)}
+    assert 'expected_count=51 actual_count=52' in caplog.text
+    assert len(list(tmp_path.glob('*.json'))) == 1
+    assert '分页总数变化' in safe_error(CashCowReportChanged('private'),
+                                       code='cash_cow_report_changed')['message']
