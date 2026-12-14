@@ -17,7 +17,7 @@ def login_service(request: Request):
 
 class Action(BaseModel):
     id: str = Field(pattern=r'^[0-9a-f]{32}$')
-    action: Literal['click', 'check', 'reload', 'cancel']
+    action: Literal['click', 'scroll_up', 'scroll_down', 'check', 'reload', 'cancel']
     x: int | None = Field(default=None, ge=0, lt=1100)
     y: int | None = Field(default=None, ge=0, lt=800)
 

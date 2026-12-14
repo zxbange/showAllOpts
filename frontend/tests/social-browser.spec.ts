@@ -27,6 +27,8 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
     xueqiu: { state: 'success', message: '旧扫码结果', session: { state: 'normal' } },
   }
   let starts = 0
+  let clicks = 0
+  let scrolls = 0
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname
@@ -48,13 +50,25 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
       } else if (path.endsWith('/logout')) {
         jobs[platform] = { state: 'idle', message: '未登录', session: { state: 'logged_out' } }
       } else if (path.endsWith('/action')) {
-        expect(request.postDataJSON().action).toBe('cancel')
-        jobs[platform] = { state: 'cancelled', message: '已取消', session: { state: 'logged_out' } }
+        const action = request.postDataJSON().action
+        if (action === 'click') {
+          clicks++
+          jobs[platform] = { ...jobs[platform], image: false, message: '登录页正在跳转' }
+        } else if (action === 'scroll_down') {
+          scrolls++
+        } else {
+          expect(action).toBe('cancel')
+          jobs[platform] = {
+            state: 'cancelled',
+            message: '已取消',
+            session: { state: 'logged_out' },
+          }
+        }
       } else if (path.includes('/image/')) {
         return route.fulfill({
           contentType: 'image/png',
           body: Buffer.from(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jr1sAAAAASUVORK5CYII=',
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
             'base64',
           ),
         })
@@ -80,6 +94,16 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
   await weibo.getByRole('button', { name: '扫码登录', exact: true }).dblclick()
   await expect(weibo.getByAltText('微博官方登录画面')).toBeVisible()
   expect(starts).toBe(1)
+  const screen = weibo.getByRole('button', { name: '操作微博官方登录画面' })
+  await screen.click()
+  await expect(weibo.getByRole('status')).toHaveText('登录页正在跳转')
+  await expect(screen).toBeDisabled()
+  await expect(weibo.getByAltText('微博官方登录画面')).toBeVisible()
+  expect(clicks).toBe(1)
+  jobs.weibo = { ...jobs.weibo, image: true, message: '等待扫码' }
+  await expect(screen).toBeEnabled()
+  await weibo.getByRole('button', { name: '向下滚动' }).click()
+  await expect.poll(() => scrolls).toBe(1)
   jobs.weibo = {
     id: 'a'.repeat(32),
     state: 'success',

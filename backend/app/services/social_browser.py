@@ -231,6 +231,8 @@ class BrowserLogin:
             state = self.status(platform)
             if state.get('id') != job_id or state['state'] not in ACTIVE:
                 raise ValueError('登录窗口已结束，请重新打开')
+            if action in {'click', 'scroll_up', 'scroll_down'} and not state.get('image'):
+                raise ValueError('登录画面正在更新，请稍后操作')
             if action == 'click' and not (x is not None and y is not None and 0 <= x < WIDTH and 0 <= y < HEIGHT):
                 raise ValueError('点击位置超出登录画面')
             # A single outstanding command avoids an unbounded remote interaction queue.
@@ -435,6 +437,9 @@ class BrowserLogin:
                                 elif command['action'] == 'click':
                                     stage = '点击登录画面'
                                     page.mouse.click(command['x'], command['y'])
+                                elif command['action'] in {'scroll_up', 'scroll_down'}:
+                                    stage = '滚动登录画面'
+                                    page.mouse.wheel(0, 560 if command['action'] == 'scroll_down' else -560)
                                 elif command['action'] == 'check':
                                     last_probe = 0
                             stage = '读取登录画面'
@@ -477,7 +482,7 @@ class BrowserLogin:
                                         and (details['page_count'] or platform == 'weibo')))
                             # Retry only local page observations after a recognized transition. Commands
                             # were consumed once above: never replay clicks/reloads or retry a denial.
-                            if (stage in {'点击登录画面', '读取登录画面', '验证平台登录状态', '截取登录画面'}
+                            if (stage in {'点击登录画面', '滚动登录画面', '读取登录画面', '验证平台登录状态', '截取登录画面'}
                                     and healthy and changed and transitions < MAX_PAGE_TRANSITIONS):
                                 transitions += 1
                                 logger.info('Browser login page changed platform=%s job=%s stage=%s code=%s attempt=%s diagnostics=%s',

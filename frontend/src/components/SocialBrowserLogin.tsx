@@ -7,6 +7,7 @@ type LoginState = {
   state: string
   message: string
   image?: boolean
+  revision?: number
   session?: {
     state: string
     checked_at?: string | number | null
@@ -16,6 +17,7 @@ type LoginState = {
     verification_pending?: boolean
   }
 }
+type LoginFrame = { jobId: string; revision?: number; url: string }
 const platforms = ['weibo', 'xueqiu'] as const
 const label = (platform: Platform) => (platform === 'weibo' ? '微博' : '雪球')
 const active = (state?: LoginState) =>
@@ -46,18 +48,20 @@ export function SocialBrowserLogin({
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [states, setStates] = useState<Partial<Record<Platform, LoginState>>>({})
-  const [images, setImages] = useState<Partial<Record<Platform, string>>>({})
-  const imageUrls = useRef<Partial<Record<Platform, string>>>({})
+  const [images, setImages] = useState<Partial<Record<Platform, LoginFrame>>>({})
+  const frames = useRef<Partial<Record<Platform, LoginFrame>>>({})
   const pendingRef = useRef(false)
   const epoch = useRef(0)
   const saved = useRef(new Set<string>())
   const onSavedRef = useRef(onSaved)
   onSavedRef.current = onSaved
 
-  function clearImages() {
-    Object.values(imageUrls.current).forEach((url) => URL.revokeObjectURL(url))
-    imageUrls.current = {}
-    setImages({})
+  function setFrame(platform: Platform, next?: LoginFrame) {
+    const previous = frames.current[platform]
+    if (previous === next) return
+    frames.current[platform] = next
+    setImages((current) => ({ ...current, [platform]: next }))
+    if (previous) URL.revokeObjectURL(previous.url)
   }
   async function request(platform: Platform, path: string, body?: unknown, signal?: AbortSignal) {
     const response = await apiFetch(`/api/v1/social-monitor/browser/${platform}${path}`, {
@@ -95,22 +99,45 @@ export function SocialBrowserLogin({
               saved.current.add(state.id)
               onSavedRef.current()
             }
-            let next: string | undefined
-            if (state.image && active(state) && state.id) {
-              const response = await request(
-                platform,
-                `/image/${state.id}`,
-                undefined,
-                abort.signal,
-              )
-              const blob = await response.blob()
-              if (stale()) return
-              next = URL.createObjectURL(blob)
+            const previous = frames.current[platform]
+            if (!active(state) || state.state === 'cancelling' || previous?.jobId !== state.id) {
+              setFrame(platform)
             }
-            const previous = imageUrls.current[platform]
-            imageUrls.current[platform] = next
-            setImages((current) => ({ ...current, [platform]: next }))
-            if (previous) URL.revokeObjectURL(previous)
+            if (
+              state.image &&
+              active(state) &&
+              state.id &&
+              !(
+                previous?.jobId === state.id &&
+                state.revision != null &&
+                previous.revision === state.revision
+              )
+            ) {
+              try {
+                const response = await request(
+                  platform,
+                  `/image/${state.id}`,
+                  undefined,
+                  abort.signal,
+                )
+                const blob = await response.blob()
+                if (stale()) return
+                const url = URL.createObjectURL(blob)
+                // Decode before swapping so a slow image cannot leave an empty viewport.
+                const preview = new Image()
+                preview.src = url
+                try {
+                  await preview.decode()
+                  if (stale()) return
+                  setFrame(platform, { jobId: state.id, revision: state.revision, url })
+                } finally {
+                  if (frames.current[platform]?.url !== url) URL.revokeObjectURL(url)
+                }
+              } catch {
+                // A transition can expire this image between the status and image reads.
+                // Keep the last frame of this job and let the next status poll settle it.
+              }
+            }
           }
           setError('')
         }
@@ -125,16 +152,15 @@ export function SocialBrowserLogin({
     return () => {
       abort.abort()
       clearTimeout(timer)
-      Object.values(imageUrls.current).forEach((url) => URL.revokeObjectURL(url))
-      imageUrls.current = {}
+      Object.values(frames.current).forEach((frame) => URL.revokeObjectURL(frame.url))
+      frames.current = {}
     }
   }, [available])
 
   async function run(
     platform: Platform,
-    action: 'start' | 'cancel' | 'logout' | 'click',
-    x?: number,
-    y?: number,
+    action: 'start' | 'cancel' | 'logout' | 'click' | 'scroll_up' | 'scroll_down',
+    position?: { x: number; y: number },
   ) {
     if (pendingRef.current) return
     if (action === 'logout' && !window.confirm(`退出${label(platform)}登录并暂停该平台监控？`))
@@ -143,17 +169,17 @@ export function SocialBrowserLogin({
     epoch.current++
     setPending(true)
     setError('')
-    clearImages()
     try {
       const direct = action === 'start' || action === 'logout'
       const state: LoginState = await (
         await request(
           platform,
           direct ? `/${action}` : '/action',
-          direct ? {} : { id: states[platform]?.id, action, x, y },
+          direct ? {} : { id: states[platform]?.id, action, ...position },
         )
       ).json()
       setStates((current) => ({ ...current, [platform]: state }))
+      if (!active(state) || state.state === 'cancelling') setFrame(platform)
       if (action === 'logout') onSavedRef.current()
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录操作失败')
@@ -178,6 +204,12 @@ export function SocialBrowserLogin({
           <div className="social-browser-cards">
             {platforms.map((platform) => {
               const state = states[platform]
+              const frame = images[platform]
+              const interactive =
+                !pending &&
+                state?.image &&
+                state.state !== 'cancelling' &&
+                (state.revision == null || state.revision === frame?.revision)
               return (
                 <article className="social-browser-card" key={platform}>
                   <h4>{label(platform)}</h4>
@@ -212,46 +244,57 @@ export function SocialBrowserLogin({
                       </button>
                     )}
                   </div>
-                  {images[platform] && active(state) && (
-                    <>
-                      <p className="social-muted">
-                        使用手机扫码并确认，完成后会自动收起。可点击画面中的官方扫码入口。
-                      </p>
-                      <button
-                        type="button"
-                        className="social-browser-screen"
-                        disabled={pending}
-                        aria-label={`操作${label(platform)}官方登录画面`}
-                        onClick={(event) => {
-                          const rect = event.currentTarget.getBoundingClientRect()
-                          void run(
-                            platform,
-                            'click',
-                            Math.min(
-                              1099,
-                              Math.max(
-                                0,
-                                Math.floor(((event.clientX - rect.left) * 1100) / rect.width),
-                              ),
-                            ),
-                            Math.min(
-                              799,
-                              Math.max(
-                                0,
-                                Math.floor(((event.clientY - rect.top) * 800) / rect.height),
-                              ),
-                            ),
-                          )
-                        }}
-                      >
-                        <img
-                          src={images[platform]}
-                          alt={`${label(platform)}官方登录画面`}
-                          draggable={false}
-                        />
-                      </button>
-                    </>
-                  )}
+                  {frame &&
+                    frame.jobId === state?.id &&
+                    active(state) &&
+                    state.state !== 'cancelling' && (
+                      <>
+                        <p className="social-muted">
+                          使用手机扫码并确认。可点击画面中的官方入口，或用上下滚动查看其余内容。
+                        </p>
+                        <button
+                          type="button"
+                          className="social-browser-screen"
+                          disabled={!interactive}
+                          aria-label={`操作${label(platform)}官方登录画面`}
+                          onClick={(event) => {
+                            const rect = event.currentTarget
+                              .querySelector('img')
+                              ?.getBoundingClientRect()
+                            if (!rect?.width || !rect.height || event.detail === 0) return
+                            const x = Math.floor(((event.clientX - rect.left) * 1100) / rect.width)
+                            const y = Math.floor(((event.clientY - rect.top) * 800) / rect.height)
+                            if (x >= 0 && x < 1100 && y >= 0 && y < 800) {
+                              void run(platform, 'click', { x, y })
+                            }
+                          }}
+                        >
+                          <img
+                            src={frame.url}
+                            alt={`${label(platform)}官方登录画面`}
+                            draggable={false}
+                          />
+                        </button>
+                        <div className="social-actions social-browser-scroll">
+                          <button
+                            type="button"
+                            className="button"
+                            disabled={!interactive}
+                            onClick={() => void run(platform, 'scroll_up')}
+                          >
+                            向上滚动
+                          </button>
+                          <button
+                            type="button"
+                            className="button"
+                            disabled={!interactive}
+                            onClick={() => void run(platform, 'scroll_down')}
+                          >
+                            向下滚动
+                          </button>
+                        </div>
+                      </>
+                    )}
                 </article>
               )
             })}

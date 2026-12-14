@@ -129,6 +129,28 @@ def fake_browser(service, body='扫码登录'):
         yield context
 
 
+@pytest.mark.parametrize(('action', 'delta'), [('scroll_up', -560), ('scroll_down', 560)])
+def test_scroll_keeps_same_official_login_page(browser_client, action, delta):
+    client, service = browser_client
+    state = put_state(service)
+    response = client.post(BASE + '/weibo/action', json={'id': state['id'], 'action': action})
+    assert response.status_code == 200
+    with fake_browser(service) as context, patch.object(service, 'verify', return_value='SUB=verified'):
+        service.run('weibo', state, MagicMock())
+    page = context.pages[0]
+    page.mouse.wheel.assert_called_once_with(0, delta)
+    page.goto.assert_called_once()
+    assert service.status('weibo')['state'] == 'success'
+
+
+def test_image_actions_wait_until_navigation_finishes(browser_client):
+    client, service = browser_client
+    state = put_state(service, image=False)
+    response = client.post(BASE + '/weibo/action', json={'id': state['id'], 'action': 'scroll_down'})
+    assert response.status_code == 409
+    assert service.command('weibo') is None
+
+
 def test_verified_credentials_saved_encrypted_without_enabling_or_resuming(browser_client):
     _, service = browser_client
     state = put_state(service)

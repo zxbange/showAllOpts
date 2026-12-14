@@ -933,6 +933,9 @@
   line-height: 0;
   touch-action: manipulation;
 }
+.social-page .social-browser-scroll {
+  margin-top: 10px;
+}
 .social-page .social-browser-screen img {
   display: block;
   width: 100%;
