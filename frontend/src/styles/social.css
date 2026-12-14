@@ -921,6 +921,16 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.social-page .social-browser-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .social-page .social-browser-screen {
   display: block;
   width: 100%;
@@ -932,6 +942,9 @@
   background: white;
   line-height: 0;
   touch-action: manipulation;
+}
+.social-page .social-browser-scroll {
+  margin-top: 10px;
 }
 .social-page .social-browser-screen img {
   display: block;
