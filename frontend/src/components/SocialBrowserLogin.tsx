@@ -47,10 +47,13 @@ export function SocialBrowserLogin({
 }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [opening, setOpening] = useState<Platform>()
   const [states, setStates] = useState<Partial<Record<Platform, LoginState>>>({})
   const [images, setImages] = useState<Partial<Record<Platform, LoginFrame>>>({})
   const frames = useRef<Partial<Record<Platform, LoginFrame>>>({})
   const pendingRef = useRef(false)
+  const refresh = useRef<() => void>(() => {})
+  const priorityPlatform = useRef<Platform>('weibo')
   const epoch = useRef(0)
   const saved = useRef(new Set<string>())
   const onSavedRef = useRef(onSaved)
@@ -82,13 +85,19 @@ export function SocialBrowserLogin({
     if (!available) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let polling = false
+    let refreshRequested = false
     const poll = async () => {
+      polling = true
+      refreshRequested = false
       const version = epoch.current
       const stale = () => abort.signal.aborted || version !== epoch.current || pendingRef.current
       let scanning = false
       try {
         if (!document.hidden && !pendingRef.current) {
-          for (const platform of platforms) {
+          const first = priorityPlatform.current
+          const order: Platform[] = [first, first === 'weibo' ? 'xueqiu' : 'weibo']
+          for (const platform of order) {
             const state: LoginState = await (
               await request(platform, '/status', undefined, abort.signal)
             ).json()
@@ -144,12 +153,24 @@ export function SocialBrowserLogin({
       } catch (err) {
         if (!stale()) setError(err instanceof Error ? err.message : '无法读取登录状态')
       } finally {
-        if (!abort.signal.aborted)
-          timer = setTimeout(() => void poll(), scanning || pendingRef.current ? 1500 : 4000)
+        polling = false
+        if (!abort.signal.aborted) {
+          const interval = scanning || pendingRef.current ? 600 : 4000
+          timer = setTimeout(() => void poll(), refreshRequested ? 0 : interval)
+        }
       }
     }
+    const refreshNow = () => {
+      clearTimeout(timer)
+      if (polling) refreshRequested = true
+      else void poll()
+    }
+    refresh.current = refreshNow
+    document.addEventListener('visibilitychange', refreshNow)
     void poll()
     return () => {
+      refresh.current = () => {}
+      document.removeEventListener('visibilitychange', refreshNow)
       abort.abort()
       clearTimeout(timer)
       Object.values(frames.current).forEach((frame) => URL.revokeObjectURL(frame.url))
@@ -166,6 +187,8 @@ export function SocialBrowserLogin({
     if (action === 'logout' && !window.confirm(`退出${label(platform)}登录并暂停该平台监控？`))
       return
     pendingRef.current = true
+    priorityPlatform.current = platform
+    if (action === 'start') setOpening(platform)
     epoch.current++
     setPending(true)
     setError('')
@@ -185,11 +208,13 @@ export function SocialBrowserLogin({
       setError(err instanceof Error ? err.message : '登录操作失败')
     } finally {
       pendingRef.current = false
+      setOpening(undefined)
       setPending(false)
+      refresh.current()
     }
   }
 
-  const scanning = platforms.some((platform) => active(states[platform]))
+  const scanning = !!opening || platforms.some((platform) => active(states[platform]))
   return (
     <div className="social-browser-login">
       {!available ? (
@@ -213,7 +238,9 @@ export function SocialBrowserLogin({
               return (
                 <article className="social-browser-card" key={platform}>
                   <h4>{label(platform)}</h4>
-                  <p role="status">{sessionMessage(state)}</p>
+                  <p role="status">
+                    {opening === platform ? '正在打开官方登录页…' : sessionMessage(state)}
+                  </p>
                   <div className="social-actions">
                     {active(state) ? (
                       <button
@@ -244,6 +271,10 @@ export function SocialBrowserLogin({
                       </button>
                     )}
                   </div>
+                  {(opening === platform || (active(state) && state?.state !== 'cancelling')) &&
+                    (!frame || frame.jobId !== state?.id) && (
+                      <div className="social-browser-placeholder">正在准备登录画面…</div>
+                    )}
                   {frame &&
                     frame.jobId === state?.id &&
                     active(state) &&

@@ -151,6 +151,44 @@ def test_image_actions_wait_until_navigation_finishes(browser_client):
     assert service.command('weibo') is None
 
 
+def test_wait_for_frame_wakes_for_cross_worker_action(browser_client):
+    _, service = browser_client
+    state = put_state(service)
+
+    def enqueue(_interval):
+        service.action('weibo', state['id'], 'click', 100, 100)
+        return False
+
+    with patch.object(service.stopping, 'wait', side_effect=enqueue) as wait:
+        service.wait_for_frame_or_command('weibo')
+    wait.assert_called_once_with(0.125)
+    assert service.command('weibo')['action'] == 'click'
+
+
+def test_first_frame_does_not_wait_for_xueqiu_login_entry_or_resend_unchanged_image(browser_client):
+    _, service = browser_client
+    state = put_state(service, platform='xueqiu', image=False, revision=0)
+    results = []
+
+    def observe_frame(platform):
+        results.append(service.status(platform)['revision'])
+        if len(results) == 2:
+            service.action(platform, state['id'], 'cancel')
+
+    with fake_browser(service) as context, patch.object(service, 'verify', return_value=None), \
+            patch.object(service, 'wait_for_frame_or_command', side_effect=observe_frame):
+        page = context.pages[0]
+        entry = page.get_by_text.return_value.filter.return_value.first
+        entry.is_visible.return_value = False
+        service.run('xueqiu', state, MagicMock())
+
+    assert results == [1, 1]
+    entry.wait_for.assert_not_called()
+    entry.click.assert_not_called()
+    page.goto.assert_called_once()
+    assert service.status('xueqiu')['state'] == 'cancelled'
+
+
 def test_verified_credentials_saved_encrypted_without_enabling_or_resuming(browser_client):
     _, service = browser_client
     state = put_state(service)

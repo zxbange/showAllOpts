@@ -25,6 +25,8 @@ ACTIVE = {'starting', 'waiting', 'verification', 'cancelling'}
 LIFETIME = 360
 WIDTH, HEIGHT = 1100, 800
 MAX_PAGE_TRANSITIONS = 3
+COMMAND_CHECK_INTERVAL = 0.125
+FRAME_WAIT_STEPS = 8
 logger = logging.getLogger(__name__)
 
 
@@ -248,6 +250,13 @@ class BrowserLogin:
             self.path(platform, 'command').unlink(missing_ok=True)
         return json.loads(data) if data else None
 
+    def wait_for_frame_or_command(self, platform):
+        # Keep the screenshot rate bounded, but wake promptly for a command from any API worker.
+        pending = self.path(platform, 'command')
+        for _ in range(FRAME_WAIT_STEPS):
+            if pending.exists() or self.stopping.wait(COMMAND_CHECK_INTERVAL):
+                return
+
     def image(self, platform, job_id):
         state = self.status(platform)
         if state.get('id') != job_id or state['state'] not in ACTIVE or not state.get('image'):
@@ -351,6 +360,7 @@ class BrowserLogin:
             return True
 
     def run(self, platform, state, lease):
+        started_at = time.monotonic()
         stage = '启动浏览器'
         context = page = None
         diagnostics = None
@@ -386,18 +396,10 @@ class BrowserLogin:
                                   http_status=response.status, error_code='login_page_restricted',
                                   message=f'平台登录页返回 HTTP {response.status}，当前浏览器会话访问受限，已停止重试；这不表示已确认服务器 IP 被封')
                         return
-                    # Select only a visible official login entry; all other interaction is manual.
-                    if platform == 'xueqiu':
-                        stage = '打开官方登录入口'
-                        entry = page.get_by_text(re.compile(r'^\s*登录\s*(?:[/／]\s*注册)?\s*$')).filter(visible=True)
-                        try:
-                            entry.first.wait_for(state='visible', timeout=15000)
-                            entry.first.click()
-                        except Exception as error:
-                            if type(error).__name__ != 'TimeoutError':
-                                raise
                     last_probe = 0
                     opened_at = time.time()
+                    open_xueqiu_entry = platform == 'xueqiu'
+                    previous_screenshot = None
                     while time.time() < state['expires_at'] and not self.stopping.is_set():
                         try:
                             stage = '读取登录操作'
@@ -442,6 +444,22 @@ class BrowserLogin:
                                     page.mouse.wheel(0, 560 if command['action'] == 'scroll_down' else -560)
                                 elif command['action'] == 'check':
                                     last_probe = 0
+                            # Don't block the first frame for a login entry that may never appear.
+                            if open_xueqiu_entry:
+                                if command or time.time() - opened_at >= 15:
+                                    open_xueqiu_entry = False
+                                else:
+                                    stage = '打开官方登录入口'
+                                    entry = page.get_by_text(
+                                        re.compile(r'^\s*登录\s*(?:[/／]\s*注册)?\s*$'),
+                                    ).filter(visible=True).first
+                                    if entry.is_visible():
+                                        open_xueqiu_entry = False
+                                        try:
+                                            entry.click(timeout=750)
+                                        except Exception as error:
+                                            if type(error).__name__ != 'TimeoutError':
+                                                raise
                             stage = '读取登录画面'
                             text = page.locator('body').inner_text(timeout=10000)
                             if (platform == 'weibo' and '/visitor/visitor' in urlsplit(page.url).path
@@ -465,13 +483,18 @@ class BrowserLogin:
                             stage = '截取登录画面'
                             screenshot = page.screenshot(type='png', timeout=15000)
                             stage = '保存登录画面'
-                            self.write(self.path(platform, 'image'), screenshot)
+                            if screenshot != previous_screenshot or not state.get('image'):
+                                self.write(self.path(platform, 'image'), screenshot)
+                                if previous_screenshot is None:
+                                    logger.info('Browser login first frame platform=%s job=%s seconds=%.3f',
+                                                platform, state['id'], time.monotonic() - started_at)
+                                previous_screenshot = screenshot
+                                state['revision'] += 1
                             self.save(platform, state, state='verification' if verification else 'waiting', image=True,
-                                      revision=state['revision'] + 1,
                                       message='平台要求人工验证，请查看画面；若无法操作，请取消并在平台完成验证后重试' if verification
                                       else '请选择官方扫码入口，用对应应用扫描并确认；可点击下方画面切换登录方式')
                             transitions = 0
-                            self.stopping.wait(2)
+                            self.wait_for_frame_or_command(platform)
                         except Exception as error:
                             details = browser_diagnostics(error, context, page, events)
                             code = browser_error(error)[0]
@@ -482,7 +505,8 @@ class BrowserLogin:
                                         and (details['page_count'] or platform == 'weibo')))
                             # Retry only local page observations after a recognized transition. Commands
                             # were consumed once above: never replay clicks/reloads or retry a denial.
-                            if (stage in {'点击登录画面', '滚动登录画面', '读取登录画面', '验证平台登录状态', '截取登录画面'}
+                            if (stage in {'打开官方登录入口', '点击登录画面', '滚动登录画面',
+                                          '读取登录画面', '验证平台登录状态', '截取登录画面'}
                                     and healthy and changed and transitions < MAX_PAGE_TRANSITIONS):
                                 transitions += 1
                                 logger.info('Browser login page changed platform=%s job=%s stage=%s code=%s attempt=%s diagnostics=%s',

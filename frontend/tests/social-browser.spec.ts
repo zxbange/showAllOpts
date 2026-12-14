@@ -92,7 +92,7 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
   await expect(xueqiu.getByRole('button', { name: '退出登录' })).toBeVisible()
   await expect(page.getByRole('button', { name: '隐藏登录窗口' })).toHaveCount(0)
   await weibo.getByRole('button', { name: '扫码登录', exact: true }).dblclick()
-  await expect(weibo.getByAltText('微博官方登录画面')).toBeVisible()
+  await expect(weibo.getByAltText('微博官方登录画面')).toBeVisible({ timeout: 2500 })
   expect(starts).toBe(1)
   const screen = weibo.getByRole('button', { name: '操作微博官方登录画面' })
   await screen.click()
