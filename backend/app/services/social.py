@@ -271,7 +271,7 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
             self.write_config(db, config)
         self.save_next_check()
 
-    def record_login_result(self, platform, expected_cookie, state):
+    def record_login_result(self, platform, expected_cookie, state, *, collection_started=None):
         # A response to old credentials must not revive a logged-out or replaced session.
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -282,10 +282,18 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
             if expected_cookie:
                 target['login'] = dict(state=state, checked_at=now(), source='monitor')
             if state == 'normal' and not target.get('paused'):
+                if expected_cookie and collection_started is not None:
+                    target['last_collection_started'] = max(collection_started, target.get('last_collection_started', 0))
                 target.update(failures=0, retry_at=0, reason=None, reason_code=None, http_status=None,
                               verification_pending=False)
             self.write_config(db, config)
             return True
+
+    def collection_succeeded_since(self, platform, since):
+        with self.db() as db:
+            config = self.config(db)
+        state = config.get('platforms', {}).get(platform, {})
+        return not state.get('paused') and state.get('last_collection_started', 0) >= since
 
     def platform_login(self, platform):
         with self.db() as db:
@@ -853,6 +861,7 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
             run_error = None
             outcome_run = uuid.uuid4().hex
             outcome_key = 'social-cubes' if author.get('_kind') == 'cube' else 'social-' + platform
+            collection_started = time.time()
             try:
                 if author.get('_kind') == 'cube':
                     self.check_cube(author, current, fetch_cube_rebalances)
@@ -866,7 +875,8 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
                                            (author['id'],)).fetchone()
                 outcome = ('success' if completed and completed[0] is None and completed[1]
                            else 'partial')
-                self.record_login_result(platform, current[platform + '_cookie'], 'normal')
+                self.record_login_result(platform, current[platform + '_cookie'], 'normal',
+                                         collection_started=collection_started if outcome == 'success' else None)
             except PlatformIntervention as error:
                 outcome = 'failed'
                 LOG.warning('Social monitoring paused platform=%s reason=%s status=%s',

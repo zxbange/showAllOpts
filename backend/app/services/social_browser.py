@@ -21,8 +21,10 @@ HOSTS = {
     'weibo': ('weibo.com', 'weibo.cn', 'sina.com.cn', 'sina.cn', 'sinaimg.cn', 'sinajs.cn'),
     'xueqiu': ('xueqiu.com', 'imedao.com', 'qq.com', 'qpic.cn', 'gtimg.com', 'geetest.com'),
 }
-ACTIVE = {'starting', 'waiting', 'verification', 'cancelling'}
+HOLDING = 'awaiting_collection'
+ACTIVE = {'starting', 'waiting', 'verification', 'cancelling', HOLDING}
 LIFETIME = 360
+COLLECTION_WINDOW_SECONDS = 20 * 60
 WIDTH, HEIGHT = 1100, 800
 MAX_PAGE_TRANSITIONS = 3
 COMMAND_CHECK_INTERVAL = 0.125
@@ -161,7 +163,11 @@ class BrowserLogin:
         result = self.raw_status(platform)
         if result['state'] in ACTIVE and (result['expires_at'] <= time.time()
                                          or result.get('updated_at', 0) < time.time() - 70):
-            result = dict(result, state='expired', message='扫码已超时，请重新扫码', image=False)
+            if result.get('scan_saved_at'):
+                result = dict(result, state='success', message='登录正常', image=False,
+                              window_notice='窗口已超时关闭，登录已保存，采集尚未确认成功。')
+            else:
+                result = dict(result, state='expired', message='扫码已超时，请重新扫码', image=False)
         if result['state'] in ACTIVE:
             pending = self.read(self.path(platform, 'command'))
             command = json.loads(pending) if pending else {}
@@ -195,7 +201,9 @@ class BrowserLogin:
             lease.release()
 
     def active(self, platform):
-        return self.status(platform)['state'] in ACTIVE
+        status = self.status(platform)
+        # Collection may continue under the normal scheduler, but never bypass a platform pause.
+        return status['state'] in ACTIVE and not status.get('scan_saved_at')
 
     def save(self, platform, record, **changes):
         record.update(changes, updated_at=time.time())
@@ -214,7 +222,9 @@ class BrowserLogin:
                 return current
             raise ValueError('该平台已有登录窗口，请先完成或取消') from None
         state = {'id': uuid.uuid4().hex, 'state': 'starting', 'message': '正在打开官方登录页',
-                 'expires_at': time.time() + LIFETIME, 'image': False, 'revision': 0}
+                 'expires_at': time.time() + LIFETIME, 'image': False, 'revision': 0,
+                 'hold_after_scan': platform == 'xueqiu'
+                 and current['session'].get('pause_reason_code') == 'captcha_required'}
         try:
             self.path(platform, 'command').unlink(missing_ok=True)
             self.path(platform, 'image').unlink(missing_ok=True)
@@ -356,7 +366,16 @@ class BrowserLogin:
             if cancelled or self.stopping.is_set() or time.time() >= state['expires_at']:
                 return False
             self.monitor.update_config({platform + '_cookie': credential}, verified_platform=platform)
-            self.save(platform, state, state='success', image=False, message='登录正常')
+            if state.get('hold_after_scan'):
+                stamp = time.time()
+                self.save(platform, state, state=HOLDING, scan_saved_at=stamp,
+                          expires_at=state['expires_at'] if state.get('scan_saved_at')
+                          else stamp + COLLECTION_WINDOW_SECONDS,
+                          window_notice='已确认并保存当前登录状态。请在完成平台验证后手动恢复监控。'
+                          if state.get('scan_saved_at') else None,
+                          message='扫码成功，画面保留至采集成功')
+            else:
+                self.save(platform, state, state='success', image=False, message='登录正常')
             return True
 
     def run(self, platform, state, lease):
@@ -405,7 +424,16 @@ class BrowserLogin:
                             stage = '读取登录操作'
                             command = self.command(platform)
                             if command and command['id'] == state['id'] and command['action'] == 'cancel':
-                                self.save(platform, state, state='cancelled', message='登录已取消', image=False)
+                                if state.get('scan_saved_at'):
+                                    self.save(platform, state, state='success', image=False,
+                                              window_notice='已关闭窗口，登录凭据仍保留。')
+                                else:
+                                    self.save(platform, state, state='cancelled', message='登录已取消', image=False)
+                                return
+                            if state.get('scan_saved_at') and self.monitor.collection_succeeded_since(
+                                    platform, state['scan_saved_at']):
+                                self.save(platform, state, state='success', image=False,
+                                          window_notice='采集成功，窗口已关闭。')
                                 return
                             stage = '查找登录页面'
                             pages = [item for item in context.pages if not item.is_closed()]
@@ -470,16 +498,26 @@ class BrowserLogin:
                             if any(word in text for word in ('安全策略拦截', '访问被拒绝', 'Access Denied')):
                                 self.save(platform, state, state='blocked', message='平台拒绝服务器访问。请检查服务器网络或联系平台处理，程序已停止重试', image=False)
                                 return
-                            if time.time() - last_probe >= 10:
+                            verification = any(word in text for word in ('请输入验证码', '请完成安全验证', '拖动滑块'))
+                            holding = bool(state.get('scan_saved_at'))
+                            check_requested = command and command['id'] == state['id'] and command['action'] == 'check'
+                            if not verification and ((holding and check_requested)
+                                                     or (not holding and time.time() - last_probe >= 10)):
                                 last_probe = time.time()
                                 stage = '验证平台登录状态'
-                                credential = self.verify(platform, context, page)
+                                try:
+                                    credential = self.verify(platform, context, page)
+                                except LoginRestricted:
+                                    if not holding:
+                                        raise
+                                    credential = None
                                 if credential:
                                     stage = '保存登录凭据'
-                                    if self.complete(platform, state, credential):
+                                    if self.complete(platform, state, credential) and state['state'] != HOLDING:
                                         return
                                     continue
-                            verification = any(word in text for word in ('请输入验证码', '请完成安全验证', '拖动滑块'))
+                                if holding:
+                                    self.save(platform, state, window_notice='雪球尚未确认验证后的登录状态，未更新凭据。')
                             stage = '截取登录画面'
                             screenshot = page.screenshot(type='png', timeout=15000)
                             stage = '保存登录画面'
@@ -490,9 +528,11 @@ class BrowserLogin:
                                                 platform, state['id'], time.monotonic() - started_at)
                                 previous_screenshot = screenshot
                                 state['revision'] += 1
-                            self.save(platform, state, state='verification' if verification else 'waiting', image=True,
-                                      message='平台要求人工验证，请查看画面；若无法操作，请取消并在平台完成验证后重试' if verification
-                                      else '请选择官方扫码入口，用对应应用扫描并确认；可点击下方画面切换登录方式')
+                            self.save(platform, state, state=HOLDING if holding else 'verification' if verification else 'waiting',
+                                      image=True, challenge_visible=verification,
+                                      message='平台要求人工验证，请查看官方画面' if verification else
+                                      '扫码成功，画面保留至采集成功' if holding else
+                                      '请选择官方扫码入口，用对应应用扫描并确认；可点击下方画面切换登录方式')
                             transitions = 0
                             self.wait_for_frame_or_command(platform)
                         except Exception as error:
@@ -511,13 +551,17 @@ class BrowserLogin:
                                 transitions += 1
                                 logger.info('Browser login page changed platform=%s job=%s stage=%s code=%s attempt=%s diagnostics=%s',
                                             platform, state['id'], stage, code, transitions, json.dumps(details, sort_keys=True))
-                                self.save(platform, state, state='waiting', image=False,
+                                self.save(platform, state, state=HOLDING if state.get('scan_saved_at') else 'waiting', image=False,
                                           message='登录页正在跳转，正在等待官方页面稳定')
                                 last_probe = 0
                                 self.stopping.wait(1)
                                 continue
                             raise
-                    self.save(platform, state, state='expired', image=False, message='登录窗口已结束，请重新打开')
+                    if state.get('scan_saved_at'):
+                        self.save(platform, state, state='success', image=False,
+                                  window_notice='窗口已超时关闭，登录已保存，采集尚未确认成功。')
+                    else:
+                        self.save(platform, state, state='expired', image=False, message='登录窗口已结束，请重新打开')
                 except Exception as error:
                     # Capture BEFORE our own cleanup closes the browser and changes these flags.
                     diagnostics = browser_diagnostics(error, context, page, events)

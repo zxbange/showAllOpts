@@ -8,6 +8,9 @@ type LoginState = {
   message: string
   image?: boolean
   revision?: number
+  scan_saved_at?: number
+  challenge_visible?: boolean
+  window_notice?: string
   session?: {
     state: string
     checked_at?: string | number | null
@@ -23,12 +26,15 @@ type LoginFrame = { jobId: string; revision?: number; url: string }
 const platforms = ['weibo', 'xueqiu'] as const
 const label = (platform: Platform) => (platform === 'weibo' ? '微博' : '雪球')
 const active = (state?: LoginState) =>
-  !!state && ['starting', 'waiting', 'verification', 'cancelling'].includes(state.state)
+  !!state &&
+  ['starting', 'waiting', 'verification', 'cancelling', 'awaiting_collection'].includes(state.state)
 const normal = (state?: LoginState) => state?.session?.state === 'normal'
 const officialSite = { weibo: 'https://weibo.com/', xueqiu: 'https://xueqiu.com/' } as const
 
 const scanMessage = (state?: LoginState) => {
   if (!state) return '正在读取登录状态…'
+  if (state.state === 'awaiting_collection') return '扫码登录成功，官方窗口仍打开'
+  if (state.scan_saved_at && state.session?.state !== 'logged_out') return '扫码登录成功'
   if (active(state) || ['error', 'blocked', 'expired', 'cancelled'].includes(state.state))
     return state.message
   if (state.session?.state === 'logged_out') return '未登录'
@@ -197,7 +203,7 @@ export function SocialBrowserLogin({
 
   async function run(
     platform: Platform,
-    action: 'start' | 'cancel' | 'logout' | 'click' | 'scroll_up' | 'scroll_down',
+    action: 'start' | 'cancel' | 'logout' | 'click' | 'scroll_up' | 'scroll_down' | 'check',
     position?: { x: number; y: number },
   ) {
     if (pendingRef.current) return
@@ -247,6 +253,7 @@ export function SocialBrowserLogin({
             {platforms.map((platform) => {
               const state = states[platform]
               const frame = images[platform]
+              const holding = state?.state === 'awaiting_collection'
               const interactive =
                 !pending &&
                 state?.image &&
@@ -266,15 +273,20 @@ export function SocialBrowserLogin({
                     {collectionMessage(state)}
                   </p>
                   {state?.session?.pause_reason_code === 'captcha_required' &&
-                    state.state !== 'verification' && (
+                    state.state !== 'verification' &&
+                    !state.challenge_visible && (
                       <p>
-                        采集没有可在此操作的验证页面。请在
+                        采集没有提供可直接打开的验证页。如果下方官方画面没有验证提示，请在
                         <a href={officialSite[platform]} target="_blank" rel="noopener noreferrer">
                           {label(platform)}官方页面
                         </a>
                         或 App 查看安全提示；验证完成后再恢复监控。没有验证提示时请保持暂停。
                       </p>
                     )}
+                  {state?.window_notice && <p>{state.window_notice}</p>}
+                  {state?.scan_saved_at && ['blocked', 'error'].includes(state.state) && (
+                    <p>官方窗口已关闭：{state.message}</p>
+                  )}
                   <div className="social-actions">
                     {active(state) ? (
                       <button
@@ -283,7 +295,11 @@ export function SocialBrowserLogin({
                         disabled={pending || state?.state === 'cancelling'}
                         onClick={() => void run(platform, 'cancel')}
                       >
-                        {state?.state === 'cancelling' ? '正在关闭…' : '取消扫码'}
+                        {state?.state === 'cancelling'
+                          ? '正在关闭…'
+                          : holding
+                            ? '关闭窗口'
+                            : '取消扫码'}
                       </button>
                     ) : normal(state) ? (
                       <button
@@ -315,7 +331,9 @@ export function SocialBrowserLogin({
                     state.state !== 'cancelling' && (
                       <>
                         <p className="social-muted">
-                          使用手机扫码并确认。可点击画面中的官方入口，或用上下滚动查看其余内容。
+                          {holding
+                            ? '若雪球在下方显示安全验证，请手动完成。窗口在采集成功后关闭，最长保留 20 分钟。'
+                            : '使用手机扫码并确认。可点击画面中的官方入口，或用上下滚动查看其余内容。'}
                         </p>
                         <button
                           type="button"
@@ -341,6 +359,16 @@ export function SocialBrowserLogin({
                           />
                         </button>
                         <div className="social-actions social-browser-scroll">
+                          {holding && !state.challenge_visible && (
+                            <button
+                              type="button"
+                              className="button"
+                              disabled={!interactive}
+                              onClick={() => void run(platform, 'check')}
+                            >
+                              验证完成，检查登录状态
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="button"
