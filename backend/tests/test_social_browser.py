@@ -439,6 +439,48 @@ def test_xueqiu_status_keeps_successful_scan_separate_from_captcha_pause(browser
 
 
 
+def test_xueqiu_challenge_window_stays_open_until_new_complete_collection(browser_client):
+    client, browser = browser_client
+    monitor = browser.monitor
+    monitor.pause_platform('xueqiu', '平台要求人工安全验证', 'captcha_required')
+    job = put_state(browser, platform='xueqiu', hold_after_scan=True)
+
+    def wait_for_collection(_):
+        assert browser.raw_status('xueqiu')['state'] == 'awaiting_collection'
+        assert not browser.active('xueqiu')  # The browser is open but not a scheduler lock.
+        assert browser.image('xueqiu', job['id']) == b'private-qr'
+        assert monitor.platform_login('xueqiu')['state'] == 'restricted'
+        assert not monitor.collection_succeeded_since('xueqiu', job['scan_saved_at'])
+        monitor.resume_platform('xueqiu')
+        with monitor.db() as db:
+            cookie = monitor.config(db)['xueqiu_cookie']
+        assert monitor.record_login_result('xueqiu', cookie, 'normal')
+        assert not monitor.collection_succeeded_since('xueqiu', job['scan_saved_at'])
+        assert monitor.record_login_result('xueqiu', cookie, 'normal',
+                                           collection_started=job['scan_saved_at'] - 1)
+        assert not monitor.collection_succeeded_since('xueqiu', job['scan_saved_at'])
+        assert monitor.record_login_result('xueqiu', cookie, 'normal', collection_started=time.time())
+
+    with fake_browser(browser), patch.object(browser, 'verify', return_value='xq_a_token=new') as verify, \
+            patch.object(browser, 'wait_for_frame_or_command', side_effect=wait_for_collection):
+        browser.run('xueqiu', job, MagicMock())
+    verify.assert_called_once()
+    assert browser.image('xueqiu', job['id']) is None
+    result = client.get(BASE + '/xueqiu/status').json()
+    assert result['state'] == 'success'
+    assert result['window_notice'] == '采集成功，窗口已关闭。'
+
+
+def test_expired_xueqiu_retained_window_preserves_scan_success(browser_client):
+    _, browser = browser_client
+    put_state(browser, platform='xueqiu', state='awaiting_collection',
+              expires_at=time.time() - 1, scan_saved_at=time.time() - 2)
+    status = browser.status('xueqiu')
+    assert status['state'] == 'success' and status['image'] is False
+    assert '尚未确认' in status['window_notice']
+
+
+
 def test_visitor_fetch_is_not_logged_in_and_changed_cookie_needs_check(browser_client):
     _, service = browser_client
     monitor = service.monitor

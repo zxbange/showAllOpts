@@ -228,3 +228,75 @@ test('a late status response cannot reopen a cancelled scan', async ({ page }) =
     release()
   }
 })
+
+test('Xueqiu keeps the same official frame after scan until collection succeeds', async ({
+  page,
+}) => {
+  const id = 'c'.repeat(32)
+  let collected = false
+  let checks = 0
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (!path.includes('/social-monitor'))
+      return route.fulfill({ status: 503, json: { detail: '测试' } })
+    if (path.includes('/browser/weibo/'))
+      return route.fulfill({
+        json: { state: 'idle', message: '未登录', session: { state: 'logged_out' } },
+      })
+    if (path.includes('/browser/xueqiu/image/')) {
+      return route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      })
+    }
+    if (path.includes('/browser/xueqiu/')) {
+      if (path.endsWith('/action')) {
+        expect(route.request().postDataJSON()).toMatchObject({ id, action: 'check' })
+        checks++
+      }
+      return route.fulfill({
+        json: collected
+          ? {
+              id,
+              state: 'success',
+              image: false,
+              window_notice: '采集成功，窗口已关闭。',
+              session: { state: 'normal', source: 'monitor' },
+            }
+          : {
+              id,
+              state: 'awaiting_collection',
+              image: true,
+              revision: 1,
+              session: {
+                state: 'restricted',
+                source: 'scan',
+                pause_reason_code: 'captcha_required',
+              },
+            },
+      })
+    }
+    return route.fulfill({
+      json: path.endsWith('/posts')
+        ? { total: 0, page: 1, items: [] }
+        : { enabled: false, authors: [], counts: {}, browser_login_available: true },
+    })
+  })
+  await page.goto('/social-monitor')
+  await page.getByRole('tab', { name: '平台登录' }).click()
+  const card = page
+    .locator('.social-browser-card')
+    .filter({ has: page.getByRole('heading', { name: '雪球', exact: true }) })
+  const frame = card.getByAltText('雪球官方登录画面')
+  await expect(card.getByRole('status')).toHaveText('扫码登录成功，官方窗口仍打开')
+  await expect(frame).toBeVisible()
+  await card.getByRole('button', { name: '验证完成，检查登录状态' }).click()
+  await expect.poll(() => checks).toBe(1)
+  await expect(frame).toBeVisible()
+  collected = true
+  await expect(frame).toHaveCount(0)
+  await expect(card.getByText('采集成功，窗口已关闭。')).toBeVisible()
+})
