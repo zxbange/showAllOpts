@@ -300,8 +300,8 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
             login['state'] = 'restricted'
         if state.get('verification_pending'):
             login['verification_pending'] = True
-        if state.get('paused') and state.get('reason_code') == 'fetch_failed_limit':
-            login.update(pause_reason=state.get('reason'))
+        if state.get('paused') and state.get('reason_code') != 'logged_out':
+            login.update(pause_reason=state.get('reason'), pause_reason_code=state.get('reason_code'))
         if state.get('retry_at', 0) > time.time():
             login.update(retry_at=state['retry_at'], retry_reason=state.get('reason'))
         return login

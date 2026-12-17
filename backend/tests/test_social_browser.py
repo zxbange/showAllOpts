@@ -411,6 +411,34 @@ def test_verified_scan_resumes_auth_pause_but_not_platform_restrictions(browser_
     assert service.monitor.overview()['platforms']['weibo']['paused']
 
 
+def test_xueqiu_status_keeps_successful_scan_separate_from_captcha_pause(browser_client):
+    client, service = browser_client
+    monitor = service.monitor
+    monitor.update_config({'xueqiu_cookie': 'xq_a_token=old'}, verified_platform='xueqiu')
+    monitor.pause_platform('xueqiu', '平台要求人工安全验证', 'captcha_required')
+    job = put_state(service, platform='xueqiu')
+    assert service.complete('xueqiu', job, 'xq_a_token=new')
+
+    data = client.get(BASE + '/xueqiu/status').json()
+    assert data['state'] == 'success' and data['image'] is False
+    assert data['session']['state'] == 'restricted'
+    assert data['session']['pause_reason_code'] == 'captcha_required'
+    assert data['session']['pause_reason'] == '平台要求人工安全验证'
+    assert data['session']['verification_pending'] is True
+    assert 'xq_a_token' not in json.dumps(data)
+
+    monitor.resume_platform('xueqiu')
+    session = client.get(BASE + '/xueqiu/status').json()['session']
+    assert session['state'] == 'normal' and session['verification_pending']
+    assert 'pause_reason_code' not in session
+    with monitor.db() as db:
+        cookie = monitor.config(db)['xueqiu_cookie']
+    assert monitor.record_login_result('xueqiu', cookie, 'normal')
+    session = client.get(BASE + '/xueqiu/status').json()['session']
+    assert session['source'] == 'monitor' and not session.get('verification_pending')
+
+
+
 def test_visitor_fetch_is_not_logged_in_and_changed_cookie_needs_check(browser_client):
     _, service = browser_client
     monitor = service.monitor

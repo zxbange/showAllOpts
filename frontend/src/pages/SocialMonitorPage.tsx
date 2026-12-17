@@ -417,7 +417,9 @@ export function SocialMonitorPage() {
                   {state.alert_sent_at
                     ? '提醒已发送，本次暂停不再重复提醒。'
                     : '提醒待发送，失败将自动重试。'}
-                  请在通知设置中重新扫码登录，完成平台验证后再恢复。
+                  {state.reason_code === 'captcha_required'
+                    ? '恢复只会重试采集，不会打开验证页。请先在平台官方页面或 App 完成安全验证。'
+                    : '请按暂停原因处理，完成后再恢复监控。'}
                 </p>
                 <button
                   disabled={busy || !admin}

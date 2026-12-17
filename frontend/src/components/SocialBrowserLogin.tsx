@@ -13,7 +13,9 @@ type LoginState = {
     checked_at?: string | number | null
     retry_at?: number
     retry_reason?: string
-    pause_reason?: string
+    source?: string
+    pause_reason?: string | null
+    pause_reason_code?: string | null
     verification_pending?: boolean
   }
 }
@@ -23,19 +25,34 @@ const label = (platform: Platform) => (platform === 'weibo' ? '微博' : '雪球
 const active = (state?: LoginState) =>
   !!state && ['starting', 'waiting', 'verification', 'cancelling'].includes(state.state)
 const normal = (state?: LoginState) => state?.session?.state === 'normal'
-const sessionMessage = (state?: LoginState) => {
+const officialSite = { weibo: 'https://weibo.com/', xueqiu: 'https://xueqiu.com/' } as const
+
+const scanMessage = (state?: LoginState) => {
   if (!state) return '正在读取登录状态…'
-  if (active(state)) return state.message
-  if (normal(state) && state.session?.retry_at)
-    return `上次登录验证正常 · 采集退避中（${state.session.retry_reason ?? '等待重试'}；最早重试：${new Date(state.session.retry_at * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}）`
-  if (normal(state) && state.session?.verification_pending) return '登录验证正常，等待采集验证'
-  if (normal(state)) return '登录正常'
+  if (active(state) || ['error', 'blocked', 'expired', 'cancelled'].includes(state.state))
+    return state.message
+  if (state.session?.state === 'logged_out') return '未登录'
+  if (state.state === 'success') return '扫码登录成功'
+  if (normal(state)) return '已有登录凭据'
   if (state.session?.state === 'expired') return '登录已失效，请重新扫码'
-  if (state.session?.pause_reason) return state.session.pause_reason
-  if (state.session?.state === 'restricted') return '平台访问受限，请检查账号或扫码处理'
-  if (['error', 'blocked', 'expired'].includes(state.state)) return state.message
-  if (state.session?.state === 'unknown') return '已有登录凭据，等待下一次监控验证'
+  if (state.session?.state === 'unknown' || state.session?.state === 'restricted')
+    return '已有登录凭据'
   return '未登录'
+}
+
+const collectionMessage = (state?: LoginState) => {
+  const session = state?.session
+  if (!session) return '尚未读取'
+  if (session.state === 'expired') return '登录已失效，请重新扫码'
+  if (session.pause_reason_code === 'captcha_required') return '已暂停，平台要求人工安全验证'
+  if (session.state === 'restricted') return session.pause_reason || '已暂停，平台访问受限'
+  if (session.state === 'logged_out') return '未登录，尚未验证'
+  if (session.retry_at)
+    return `退避中（${session.retry_reason ?? '等待重试'}；最早重试：${new Date(session.retry_at * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}）`
+  if (session.verification_pending || session.source === 'scan' || session.state === 'unknown')
+    return '等待抓取验证'
+  if (session.state === 'normal' && session.source === 'monitor') return '登录凭据已通过抓取验证'
+  return '尚未验证'
 }
 
 export function SocialBrowserLogin({
@@ -238,9 +255,26 @@ export function SocialBrowserLogin({
               return (
                 <article className="social-browser-card" key={platform}>
                   <h4>{label(platform)}</h4>
-                  <p role="status">
-                    {opening === platform ? '正在打开官方登录页…' : sessionMessage(state)}
+                  <p>
+                    <strong>扫码登录：</strong>
+                    <span role="status">
+                      {opening === platform ? '正在打开官方登录页…' : scanMessage(state)}
+                    </span>
                   </p>
+                  <p aria-live="polite">
+                    <strong>采集验证：</strong>
+                    {collectionMessage(state)}
+                  </p>
+                  {state?.session?.pause_reason_code === 'captcha_required' &&
+                    state.state !== 'verification' && (
+                      <p>
+                        采集没有可在此操作的验证页面。请在
+                        <a href={officialSite[platform]} target="_blank" rel="noopener noreferrer">
+                          {label(platform)}官方页面
+                        </a>
+                        或 App 查看安全提示；验证完成后再恢复监控。没有验证提示时请保持暂停。
+                      </p>
+                    )}
                   <div className="social-actions">
                     {active(state) ? (
                       <button

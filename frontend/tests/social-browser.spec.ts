@@ -20,7 +20,12 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
     state: string
     message: string
     image?: boolean
-    session: { state: string }
+    session: {
+      state: string
+      source?: string
+      pause_reason_code?: string
+      verification_pending?: boolean
+    }
   }
   const jobs: Record<string, State> = {
     weibo: { state: 'idle', message: '未登录', session: { state: 'logged_out' } },
@@ -87,7 +92,7 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
       .filter({ has: page.getByRole('heading', { name, exact: true }) })
   const weibo = card('微博'),
     xueqiu = card('雪球')
-  await expect(xueqiu.getByRole('status')).toHaveText('登录正常')
+  await expect(xueqiu.getByRole('status')).toHaveText('扫码登录成功')
   await expect(xueqiu.getByRole('button', { name: '扫码登录', exact: true })).toHaveCount(0)
   await expect(xueqiu.getByRole('button', { name: '退出登录' })).toBeVisible()
   await expect(page.getByRole('button', { name: '隐藏登录窗口' })).toHaveCount(0)
@@ -110,7 +115,7 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
     message: '登录正常',
     session: { state: 'normal' },
   }
-  await expect(weibo.getByRole('status')).toHaveText('登录正常')
+  await expect(weibo.getByRole('status')).toHaveText('扫码登录成功')
   await expect(weibo.getByAltText('微博官方登录画面')).toHaveCount(0)
   await expect(weibo.getByRole('button', { name: '扫码登录', exact: true })).toHaveCount(0)
   page.once('dialog', (dialog) => dialog.accept())
@@ -122,9 +127,43 @@ test('platform cards use monitor state, one scan, automatic completion, logout a
   await expect(weibo.getByAltText('微博官方登录画面')).toHaveCount(0)
   await expect(weibo.getByRole('button', { name: '扫码登录', exact: true })).toBeVisible()
   expect(starts).toBe(2)
-  // A subsequent monitor failure overrides a historical successful QR login.
-  jobs.xueqiu = { state: 'success', message: '旧扫码成功', session: { state: 'expired' } }
-  await expect(xueqiu.getByRole('status')).toHaveText('登录已失效，请重新扫码')
+  // A successful scan is not a successful grab. A pending check cannot hide an active pause.
+  jobs.xueqiu = {
+    state: 'success',
+    message: '登录正常',
+    session: {
+      state: 'restricted',
+      source: 'scan',
+      pause_reason_code: 'captcha_required',
+      verification_pending: true,
+    },
+  }
+  await expect(xueqiu.getByRole('status')).toHaveText('扫码登录成功')
+  await expect(xueqiu.getByText('采集验证：已暂停，平台要求人工安全验证')).toBeVisible()
+  await expect(xueqiu.getByRole('link', { name: '雪球官方页面' })).toHaveAttribute(
+    'href',
+    'https://xueqiu.com/',
+  )
+  await expect(xueqiu.getByAltText('雪球官方登录画面')).toHaveCount(0)
+  expect(starts).toBe(2)
+
+  jobs.xueqiu = {
+    state: 'success',
+    message: '登录正常',
+    session: { state: 'normal', source: 'scan', verification_pending: true },
+  }
+  await expect(xueqiu.getByText('采集验证：等待抓取验证')).toBeVisible()
+  await expect(xueqiu.getByRole('link', { name: '雪球官方页面' })).toHaveCount(0)
+
+  jobs.xueqiu = {
+    state: 'success',
+    message: '登录正常',
+    session: { state: 'normal', source: 'monitor' },
+  }
+  await expect(xueqiu.getByText('采集验证：登录凭据已通过抓取验证')).toBeVisible()
+
+  jobs.xueqiu = { state: 'success', message: '登录正常', session: { state: 'expired' } }
+  await expect(xueqiu.getByText('采集验证：登录已失效，请重新扫码')).toBeVisible()
   await expect(xueqiu.getByRole('button', { name: '扫码登录', exact: true })).toBeVisible()
 })
 
