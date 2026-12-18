@@ -98,9 +98,7 @@ function fixture(group = 'hs300') {
   }
 }
 
-test('one ETF entry, seven indices, aggregate toggle, range and history navigation', async ({
-  page,
-}, testInfo) => {
+async function mockETFHistory(page: import('./fixtures').Page) {
   const requests: URL[] = []
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -109,6 +107,11 @@ test('one ETF entry, seven indices, aggregate toggle, range and history navigati
     requests.push(url)
     return route.fulfill({ json: fixture(url.searchParams.get('group') ?? 'hs300') })
   })
+  return { requests, errors }
+}
+
+test('ETF entry, share table, seven indices, aggregate toggle and range', async ({ page }) => {
+  const { requests, errors } = await mockETFHistory(page)
   await page.goto('/market-crowding')
   await page.getByRole('link', { name: '国家队动态', exact: true }).click()
   await expect(page.getByRole('combobox', { name: '跟踪指数' })).toHaveValue('hs300')
@@ -188,11 +191,26 @@ test('one ETF entry, seven indices, aggregate toggle, range and history navigati
     expect(requests.at(-1)?.searchParams.get('days')).toBe('30')
   }
   await page.getByRole('button', { name: '总份额', exact: true }).click()
+  await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证180')
+  expect(errors).toEqual([])
+})
+
+test('ETF reload and history restore index, metric and range', async ({ page }, testInfo) => {
+  const { errors } = await mockETFHistory(page)
+  // Build the history stack through the UI, independent of the seven-index sweep.
+  await page.goto('/etf-shares?group=sz50&mode=marketValue&days=30')
+  await expect(page.getByRole('heading', { name: '合计流通市值 · 上证50' })).toBeVisible()
+  const index = page.getByRole('combobox', { name: '跟踪指数' })
+  await index.selectOption('sz180')
+  await expect(page.getByRole('heading', { name: '合计流通市值 · 上证180' })).toBeVisible()
+  await page.getByRole('button', { name: '总份额', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: '总份额变化曲线 · 全部', exact: true }),
   ).toBeVisible()
   await page.reload()
   await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证180')
+  const month = page.getByRole('button', { name: '近1月', exact: true })
+  await expect(month).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('link', { name: '国家队动态', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -205,7 +223,6 @@ test('one ETF entry, seven indices, aggregate toggle, range and history navigati
   await expect(page.getByRole('heading', { name: '合计流通市值 · 上证180' })).toBeVisible()
   await page.goForward()
   await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证180')
-  const index = page.getByRole('combobox', { name: '跟踪指数' })
   await index.selectOption('sz50')
   await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证50')
   await index.selectOption('sz180')
@@ -214,6 +231,7 @@ test('one ETF entry, seven indices, aggregate toggle, range and history navigati
   await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证50')
   await page.goForward()
   await expect(page.locator('.etf-share-table tbody tr').first()).toContainText('上证180')
+  await expect(month).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({
     path: testInfo.outputPath('etf-dashboard.png'),
