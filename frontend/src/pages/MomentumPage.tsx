@@ -1,6 +1,7 @@
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
-import { useMemo, useState } from 'react'
+import { useVisitFilter } from '../hooks/visit'
+import { useMemo } from 'react'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -29,7 +30,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/States'
 
 export function MomentumPage() {
   const { data, error, loading, reload } = useResource(getSnapshot, 'industry-momentum')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useVisitFilter('industry')
   const industries = useMemo(() => sortIndustries(data?.industries ?? []), [data])
   const visible = industries.filter((i) =>
     `${i.name}${i.code}`.toLowerCase().includes(search.trim().toLowerCase()),
@@ -159,6 +160,7 @@ export function MomentumPage() {
               {industries.slice(0, 3).map((industry, index) => (
                 <Link
                   className="leader-card"
+                  state={{ from: '/industry-momentum' }}
                   to={`/industry-momentum/industries/${industry.code}?date=${data.trade_date}`}
                   key={industry.code}
                 >

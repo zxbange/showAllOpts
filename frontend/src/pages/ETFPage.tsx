@@ -27,7 +27,7 @@ export function ETFPage() {
     (signal: AbortSignal) => getETFHistory(group, days, signal),
     [group, days],
   )
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'etf-shares')
   const marketValue = mode === 'marketValue'
   const selectedFund = data?.funds.find((fund) => fund.code === selected)
   const questionableDays =

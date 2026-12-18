@@ -1,21 +1,24 @@
-import { useState } from 'react'
+import { useVisitFilter } from '../hooks/visit'
 import { ArrowUpRight, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { researchModules } from '../lib/modules'
+import { searchDirectory } from '../lib/directory'
+import { navigationModules as researchModules } from '../lib/modules'
 import { PageHeader } from '../components/PageHeader'
 import '../styles/overview.css'
 
 export function HomePage() {
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('全部模块')
+  const [search, setSearch] = useVisitFilter('directory')
+  const [category, setCategory] = useVisitFilter('category', '全部模块')
   const categories = ['全部模块', ...new Set(researchModules.map((module) => module.category))]
+  const matches = search.trim() ? searchDirectory(search) : []
   const visible = researchModules.filter(
     (module) =>
       (category === '全部模块' || module.category === category) &&
-      [module.name, module.description, ...module.tags, ...(module.searchTerms ?? [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+      (matches.some((m) => m.group === module.name) ||
+        [module.name, module.description, ...module.tags, ...(module.searchTerms ?? [])]
+          .join(' ')
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())),
   )
   return (
     <div className="overview-page page-enter">
@@ -71,13 +74,29 @@ export function HomePage() {
             找到 {visible.length} 个模块
           </span>
         </div>
+        {matches.some((m) => visible.some((g) => g.name === m.group)) && (
+          <nav className="direct-results" aria-label="直达研究页面">
+            {matches
+              .filter((m) => visible.some((g) => g.name === m.group))
+              .map((m) => (
+                <Link key={m.path} to={m.path}>
+                  <strong>{m.name}</strong>
+                  <small>{m.group} ↗</small>
+                </Link>
+              ))}
+          </nav>
+        )}
         <div className="research-grid">
           {visible.map((module) => {
             const Icon = module.icon
             return (
               <Link
                 key={module.id}
-                to={module.path}
+                to={
+                  matches.length === 1 && matches[0].group === module.name
+                    ? matches[0].path
+                    : module.path
+                }
                 className={`research-card tone-${module.tone}`}
                 aria-label={`进入${module.name}`}
               >

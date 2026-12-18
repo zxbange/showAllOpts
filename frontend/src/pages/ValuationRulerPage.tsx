@@ -38,21 +38,29 @@ export function ValuationRulerPage() {
     historyRevision,
     act,
   } = useCollectionTask(valuationCollectionTask, session, admin)
-  const [data, setData] = useState<ValuationHistory | null>(null)
+  const [result, setResult] = useState<{ key: string; data: ValuationHistory } | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [days, setDays] = useState(0)
   const [indexCode, setIndexCode] = useState('000300.XSHG')
   const [basis, setBasis] = useState<'ttm' | 'lyr'>('ttm')
+  const queryKey = indexCode + ':' + basis
+  const data = result?.key === queryKey ? result.data : null
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => setRevision((n) => n + 1), [])
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
+    setError('')
     getValuationHistory(controller.signal, indexCode, basis)
       .then((next) => {
         if (!controller.signal.aborted) {
-          setData(next)
+          if (
+            (next.index_code && next.index_code !== indexCode) ||
+            (next.basis && next.basis !== basis)
+          )
+            throw new Error('返回的指数或估值口径不匹配，请重新读取')
+          setResult({ key: queryKey, data: next })
           setError('')
         }
       })
@@ -63,16 +71,18 @@ export function ValuationRulerPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [revision, historyRevision, indexCode, basis])
+  }, [revision, historyRevision, indexCode, basis, queryKey])
   const databaseSyncing = status?.database_syncing ?? false
   const running = !databaseSyncing && (accepted || status?.status === 'running')
   const disabled = databaseSyncing || !admin || busy || uncertain || !status || !!statusError
   const latest = data?.latest
   const benchmark = data?.benchmarks
   const comparison = status?.comparison
-  const v2 = !!data?.basis
-  const indexName = data?.index_name ?? '沪深300'
-  const peLabel = data?.basis === 'lyr' ? '静态' : '滚动'
+  const v2 = !data || !!data.basis
+  const indexName =
+    data?.index_name ??
+    (indexCode === '000016.XSHG' ? '上证50' : indexCode === '000852.XSHG' ? '中证1000' : '沪深300')
+  const peLabel = basis === 'lyr' ? '静态' : '滚动'
   return (
     <div className="page-enter valuation-page">
       <PageHeader dataTimeNaiveBeijing dataUpdatedAt={data?.updated_at}>
@@ -150,7 +160,10 @@ export function ValuationRulerPage() {
       </div>
       {error && (
         <div className="valuation-error" role="alert">
-          {error}。已保存的展示数据不会被清空。
+          {error}。{data ? '显示上次成功读取的同口径数据。' : '当前条件暂不可用。'}{' '}
+          <button className="button button-quiet" onClick={reload}>
+            重新读取
+          </button>
         </div>
       )}
       <section className="panel valuation-trend" aria-busy={loading}>
@@ -174,7 +187,11 @@ export function ValuationRulerPage() {
           <ValuationRulerChart data={data} days={days} />
         ) : (
           <div className="valuation-empty">
-            {loading ? '正在读取估值历史…' : '暂无完整估值记录。请先导入聚宽历史或采集可用交易日。'}
+            {error
+              ? '本次读取失败'
+              : loading
+                ? '正在读取估值历史…'
+                : '暂无完整估值记录。请先导入聚宽历史或采集可用交易日。'}
           </div>
         )}
         <div className="panel-bottom">

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api/research'
 import { CalendarNotice } from '../components/CalendarNotice'
 import { useResource } from '../hooks/useResource'
@@ -34,16 +34,21 @@ const pages: Record<string, string> = {
 }
 const moduleName = (key: string) => individualModules.find((row) => row.id === key)?.name ?? key
 const display = (n?: number | null) => (n == null ? '—' : n.toFixed(2))
-function useReport<T>(path: string, key?: string) {
+const summaryKeys = Object.keys(metrics).filter((k) => k !== 'star-dividend')
+function useReport<T>(path: string, key?: string | readonly string[]) {
   const loader = useCallback((signal: AbortSignal) => api<T>(path, signal), [path])
   const { data, error, loading, reload } = useResource(loader, key)
   return {
     data,
+    loading,
+    error,
     feedback: (
       <div className="rs-feedback">
-        <span role="status">{error ?? (loading ? '正在读取…' : '')}</span>
+        <span role="status">
+          {error ? error + (data ? ' · 保留上次结果' : '') : loading ? '正在读取…' : ''}
+        </span>
         <button className="button" disabled={loading} onClick={reload}>
-          刷新
+          {error ? '重试' : '重新读取'}
         </button>
       </div>
     ),
@@ -51,21 +56,43 @@ function useReport<T>(path: string, key?: string) {
 }
 
 function Summary() {
-  const { data, feedback } = useReport<Record<string, { day: string; value: number }>>('summary')
+  const { data, feedback, loading, error } = useReport<
+    Record<string, { day: string; value: number }>
+  >('summary', summaryKeys)
   return (
     <>
-      {feedback}
+      <div className="rs-head">
+        <h2>市场指标</h2>
+        {feedback}
+        <button
+          className="button button-primary"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent('data-cache-updated', {
+                detail: [...summaryKeys, 'industry-momentum', 'etf-momentum'],
+              }),
+            )
+          }
+        >
+          刷新整个概览
+        </button>
+      </div>
       <div className="rs-grid">
         {Object.entries(metrics).map(([key, [name, unit]]) => {
           const item = data?.[key]
           return (
-            <Link key={key} to={'/' + (key === 'star-dividend' ? 'growth-dividend' : key)}>
+            <Link
+              key={key}
+              to={'/' + (key === 'star-dividend' ? 'growth-dividend?metric=star' : key)}
+            >
               <span>{name}</span>
               <strong>
                 {item ? item.value.toFixed(unit === '%' ? 2 : 4) : '—'}{' '}
                 <small>{item ? unit : ''}</small>
               </strong>
-              <small>{item?.day ?? '暂无可确认数据'}</small>
+              <small>
+                {item?.day ?? (loading ? '读取中' : error ? '读取失败' : '暂无可确认数据')}
+              </small>
             </Link>
           )
         })}
@@ -91,8 +118,14 @@ function Rotation({
   compact?: boolean
   initial?: string
 }) {
-  const [key, set] = useState(initial)
-  const { data, feedback } = useReport<{ dates: string[]; items: RotationItem[] }>(
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const key = compact
+    ? initial
+    : params.get('module') === 'etf-momentum'
+      ? 'etf-momentum'
+      : 'industry-momentum'
+  const { data, feedback, loading, error } = useReport<{ dates: string[]; items: RotationItem[] }>(
     'rotation?module=' + key,
     key,
   )
@@ -103,15 +136,22 @@ function Rotation({
         {compact ? (
           <h2>{moduleName(key)}前十</h2>
         ) : (
-          <select aria-label="轮动分类" value={key} onChange={(e) => set(e.target.value)}>
+          <select
+            aria-label="轮动分类"
+            value={key}
+            onChange={(e) => setParams({ tab: 'rotation', module: e.target.value })}
+          >
             <option value="industry-momentum">申万二级行业</option>
             <option value="etf-momentum">ETF / LOF</option>
           </select>
         )}
         {feedback}
       </div>
-      <p>{data?.dates[0] ?? '暂无数据'} · 正数表示排名上升</p>
-      <div className="rs-scroll">
+      <p>
+        {data?.dates[0] ?? (loading ? '读取中' : error ? '读取失败' : '暂无数据')} ·
+        正数表示排名上升
+      </p>
+      <div className="rs-scroll" tabIndex={0} role="region" aria-label="研究明细，可滚动查看">
         <table>
           <thead>
             <tr>
@@ -131,6 +171,7 @@ function Rotation({
                 <td>{row.rank}</td>
                 <td>
                   <Link
+                    state={{ from: location.pathname + location.search }}
                     to={
                       '/' +
                       key +
@@ -178,10 +219,13 @@ type Changes = {
   exited: Member[]
 }
 function Selections() {
-  const [group, setGroup] = useState('value')
-  const [date, setDate] = useState('')
-  const { data, feedback } = useReport<Changes>(
-    'selection?group=' + group + (date ? '&day=' + date : ''),
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('group') ?? 'value'
+  const group = Object.hasOwn(groups, raw) ? raw : 'value'
+  const date = params.get('day') ?? ''
+  const { data, feedback, loading, error } = useReport<Changes>(
+    'selection?group=' + group + (date ? '&day=' + encodeURIComponent(date) : ''),
+    ['bank', 'value'].includes(group) ? 'dividend-selection' : ['cash-cow', 'cash-cow-' + group],
   )
   const labels: Record<string, string> = { baseline: '基准', retained: '保留', entered: '新进' }
   return (
@@ -191,8 +235,7 @@ function Selections() {
           aria-label="选股组别"
           value={group}
           onChange={(e) => {
-            setGroup(e.target.value)
-            setDate('')
+            setParams({ tab: 'selection', group: e.target.value })
           }}
         >
           {Object.entries(groups).map(([id, name]) => (
@@ -201,7 +244,17 @@ function Selections() {
             </option>
           ))}
         </select>
-        <select aria-label="名单日期" value={date} onChange={(e) => setDate(e.target.value)}>
+        <select
+          aria-label="名单日期"
+          value={date}
+          onChange={(e) =>
+            setParams({
+              tab: 'selection',
+              group,
+              ...(e.target.value ? { day: e.target.value } : {}),
+            })
+          }
+        >
           <option value="">最新发布</option>
           {data?.dates.map((day) => (
             <option key={day}>{day}</option>
@@ -209,7 +262,7 @@ function Selections() {
         </select>
         {feedback}
       </div>
-      {!data?.day ? (
+      {!data && (loading || error) ? null : !data?.day ? (
         <p>暂无已归档名单。首次成功发布后建立基准，历史空缺不回推。</p>
       ) : (
         <>
@@ -219,7 +272,7 @@ function Selections() {
               ? `对比 ${data.previous_day}，新进 ${data.items.filter((x) => x.state === 'entered').length} 只，退出 ${data.exited.length} 只`
               : '首次记录'}
           </p>
-          <div className="rs-scroll">
+          <div className="rs-scroll" tabIndex={0} role="region" aria-label="研究明细，可滚动查看">
             <table>
               <thead>
                 <tr>
@@ -296,7 +349,7 @@ function Audit() {
         默认近 90
         个自然日。仅核对首末观测间已确认的交易日，无法判断整段未采、缺少个别证券或来源尚未发布。
       </p>
-      <div className="rs-scroll">
+      <div className="rs-scroll" tabIndex={0} role="region" aria-label="研究明细，可滚动查看">
         <table>
           <thead>
             <tr>

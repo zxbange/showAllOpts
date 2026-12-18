@@ -26,7 +26,11 @@ import {
 } from '../lib/growthDividendCollectionTask'
 import '../styles/growth-dividend.css'
 
+import { useSearchParams } from 'react-router-dom'
 export function GrowthDividendPage() {
+  const [params] = useSearchParams()
+  const focusRatio =
+    params.get('metric') === 'star' ? 'star50_dividend_ratio' : 'chinext_dividend_ratio'
   const { session } = useAuth()
   const admin = session?.user?.role === 'admin'
   const {
@@ -172,7 +176,7 @@ export function GrowthDividendPage() {
                 : `${line.code} · 收盘点位`
             }
             icon={<TrendingUp size={17} color={line.color} />}
-            accent={line.key === 'chinext_dividend_ratio'}
+            accent={line.key === focusRatio}
           />
         ))}
       </div>
@@ -180,7 +184,7 @@ export function GrowthDividendPage() {
       <section className="panel trend-panel growth-dividend-trend" aria-busy={loading}>
         <TrendPanelHeading
           title="指数点位与成长红利比"
-          description="实线为指数点位（左轴），虚线为比值（右轴）。点击图例显示或隐藏曲线。"
+          description="实线为指数点位（左轴），虚线为比值（右轴）。点击图例显示或隐藏曲线。缩放不改变历史分位基准。"
         />
         <div className="growth-dividend-toolbar">
           <HistoryRangeSwitch

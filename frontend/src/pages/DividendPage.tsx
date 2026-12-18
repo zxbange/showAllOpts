@@ -23,7 +23,7 @@ export function DividendPage() {
   const method = params.get('method') === 'bank' ? 'bank' : 'value'
   const [search, setSearch] = useState('')
   const loader = useCallback((signal: AbortSignal) => getDividendOverview(signal), [])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'dividend-selection')
   const legacy = dividendHistoryIsLegacy(data)
   const group = data?.groups.find((g) => g.id === method)
   const term = search.trim().toLowerCase()

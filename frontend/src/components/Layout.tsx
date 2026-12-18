@@ -1,3 +1,4 @@
+import { VisitProvider } from '../hooks/visit'
 import { useLayoutEffect, useRef } from 'react'
 import { ChartNoAxesCombined, ChevronRight, House, Layers3 } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -13,7 +14,9 @@ export function Layout() {
   const { pathname } = useLocation()
   return (
     <CollectionOutcomesProvider enabled={pathname !== '/'}>
-      <LayoutContent />
+      <VisitProvider>
+        <LayoutContent />
+      </VisitProvider>
     </CollectionOutcomesProvider>
   )
 }
@@ -23,7 +26,6 @@ function LayoutContent() {
   const location = useLocation()
   const navigation = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    window.scrollTo(0, 0)
     const nav = navigation.current
     const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
     if (nav && active && nav.scrollWidth > nav.clientWidth) {

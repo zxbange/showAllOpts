@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export function useResource<T>(loader: (signal: AbortSignal) => Promise<T>, moduleKey?: string) {
+export function affectedModules(key: string | readonly string[] | undefined, changed: unknown) {
+  if (!key || !Array.isArray(changed)) return false
+  return typeof key === 'string' ? changed.includes(key) : key.some((k) => changed.includes(k))
+}
+
+export function useResource<T>(
+  loader: (signal: AbortSignal) => Promise<T>,
+  moduleKey?: string | readonly string[],
+) {
   const [result, setResult] = useState<{ loader: typeof loader; data: T } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -9,8 +17,7 @@ export function useResource<T>(loader: (signal: AbortSignal) => Promise<T>, modu
   const reload = useCallback(() => setRevision((value) => value + 1), [])
   useEffect(() => {
     function invalidate(event: Event) {
-      if (!(event instanceof CustomEvent) || (moduleKey && event.detail?.includes(moduleKey)))
-        reload()
+      if (!(event instanceof CustomEvent) || affectedModules(moduleKey, event.detail)) reload()
     }
     window.addEventListener('data-cache-updated', invalidate)
     return () => window.removeEventListener('data-cache-updated', invalidate)

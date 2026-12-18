@@ -20,7 +20,7 @@ export function CrowdingPage() {
   const [days, setDays] = useState(365)
   const [showSmooth, setShowSmooth] = useState(true)
   const loader = useCallback((signal: AbortSignal) => getCrowdingHistory(days, signal), [days])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'market-crowding')
   const latest = data?.latest
   const mixedSources = marketSourceSegments(data?.points ?? [], 'crowding').length > 1
   return (

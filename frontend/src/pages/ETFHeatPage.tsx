@@ -3,7 +3,8 @@ import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Flame, Search, TrendingUp, Layers, CheckCircle2 } from 'lucide-react'
+import { ReturnLink, useVisitFilter } from '../hooks/visit'
+import { Flame, Search, TrendingUp, Layers, CheckCircle2 } from 'lucide-react'
 import { getETFHeat, getETFHeatHistory } from '../api/client'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
@@ -14,8 +15,8 @@ import '../styles/etfHeat.css'
 const number = (n: number | null | undefined, digits = 4) => (n == null ? '—' : n.toFixed(digits))
 export function ETFHeatPage() {
   const { data, error, loading, reload } = useResource(getETFHeat, 'etf-momentum')
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('全部')
+  const [search, setSearch] = useVisitFilter('etf')
+  const [category, setCategory] = useVisitFilter('category', '全部')
   const items = data?.items ?? []
   const categories = useMemo(
     () => ['全部', ...new Set(data?.items.map((i) => i.fund.category) ?? [])],
@@ -133,6 +134,7 @@ export function ETFHeatPage() {
                     <Link
                       key={i.code}
                       className="etf-heat-tile"
+                      state={{ from: '/etf-momentum' }}
                       style={{
                         background:
                           i.score == null || i.score === 0
@@ -203,10 +205,7 @@ export function ETFHeatDetailPage() {
     }))
   return (
     <div className="page-enter">
-      <Link className="back-link" to="/etf-momentum">
-        <ArrowLeft size={15} />
-        返回ETF热力图
-      </Link>
+      <ReturnLink fallback="/etf-momentum" label="返回ETF热力图" />
       <PageHeader dataTimeNaiveBeijing dataUpdatedAt={data?.updated_at}>
         <div>
           <span className="page-code">{code}</span>

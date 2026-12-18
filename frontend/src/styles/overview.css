@@ -1,4 +1,26 @@
 /* Overview is navigation, not simulated market data. */
+.direct-results {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.direct-results a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--jade);
+}
+.direct-results a:hover {
+  border-color: var(--jade);
+}
+.direct-results small {
+  color: var(--muted);
+}
 .directory-search {
   display: flex;
   align-items: center;

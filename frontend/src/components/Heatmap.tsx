@@ -39,6 +39,7 @@ export function Heatmap({
         return (
           <Link
             className="heat-cell"
+            state={{ from: '/industry-momentum' }}
             key={industry.code}
             to={`/industry-momentum/industries/${encodeURIComponent(industry.code)}?date=${date}`}
             aria-label={`${displayName(industry.name)}，热力值 ${formatScore(industry.momentum)}，排名 ${industry.rank}，查看趋势`}

@@ -2,8 +2,9 @@ import { HistoryRangeSwitch, standardHistoryRanges } from '../components/History
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
 import { useCallback, useState } from 'react'
-import { ArrowLeft, ChartNoAxesCombined, CircleDot, Trophy, TrendingUp } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ChartNoAxesCombined, CircleDot, Trophy, TrendingUp } from 'lucide-react'
+import { ReturnLink } from '../hooks/visit'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { getHistory } from '../api/client'
 import { useResource } from '../hooks/useResource'
 import { displayName, formatDate, formatScore, signedScore } from '../lib/format'
@@ -24,10 +25,7 @@ export function IndustryPage() {
   const name = data ? displayName(data.name) : '行业趋势'
   return (
     <div className="page-enter">
-      <Link className="back-link" to="/industry-momentum">
-        <ArrowLeft size={15} />
-        返回行业热力图
-      </Link>
+      <ReturnLink fallback="/industry-momentum" label="返回行业热力图" />
       <PageHeader dataUpdatedAt={data?.updated_at}>
         <div>
           <span className="page-code">{code}</span>

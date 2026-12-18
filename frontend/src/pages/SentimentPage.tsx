@@ -21,7 +21,7 @@ const states = { cold: '冰点', normal: '正常区间', hot: '过热' }
 export function SentimentPage() {
   const [days, setDays] = useState(0)
   const loader = useCallback((signal: AbortSignal) => getSentimentHistory(days, signal), [days])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'market-sentiment')
   const latest = data?.latest
   const totalDenominator = heatDenominator(latest) === 'universe'
   const differentMethod = !!latest && (totalDenominator || latest.price_basis === 'bfq')

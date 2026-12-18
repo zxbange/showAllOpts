@@ -437,3 +437,19 @@ test('database sync cannot be cancelled by the public collection button', async 
   ).toBeVisible()
   expect(mutations).toBe(0)
 })
+
+test('failed index switch cannot relabel the previous chart', async ({ page }) => {
+  await page.route('**/api/v1/valuation-ruler/**', (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/status')) return route.fulfill({ json: idle })
+    if (url.searchParams.get('index_code') === '000016.XSHG')
+      return route.fulfill({ status: 503, json: { detail: '模拟切换失败' } })
+    return route.fulfill({ json: history })
+  })
+  await page.goto('/valuation-ruler')
+  await expect(statisticValue(page, '沪深300指数')).toHaveText('4,100.00')
+  await page.getByRole('combobox', { name: '估值指数' }).selectOption('000016.XSHG')
+  await expect(page.getByText(/当前条件暂不可用/)).toBeVisible()
+  await expect(page.locator('.valuation-stats')).not.toContainText('4,100.00')
+  await expect(page.locator('.valuation-trend canvas')).toHaveCount(0)
+})
