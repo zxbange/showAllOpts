@@ -198,6 +198,10 @@ def _deliver_one(settings, db, monitor, channel, table, row):
     key = (row['task'], row['run'])
 
     def opted_in():
+        if row['task'].startswith('alert:'):
+            from app.services.research_alerts import rules
+            rule = rules(db).get(row['task'][6:])
+            return bool(rule and rule[channel] and row['run'].startswith(rule['revision'] + '-'))
         return channel in configured_channels(settings, row['task'])
 
     def skip():

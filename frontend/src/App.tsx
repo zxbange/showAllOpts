@@ -9,6 +9,9 @@ import { SystemConfigurationPage } from './pages/SystemConfigurationPage'
 import { UsersPage } from './pages/UsersPage'
 import { PersonalHoldingsPage } from './pages/PersonalHoldingsPage'
 
+const ResearchPage = lazy(() =>
+  import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })),
+)
 const CashCowPage = lazy(() =>
   import('./pages/CashCowPage').then((m) => ({ default: m.CashCowPage })),
 )
@@ -92,6 +95,14 @@ export default function App() {
             <Route path="system-configuration" element={<SystemConfigurationPage />} />
             <Route path="account" element={<UsersPage />} />
             <Route index element={<HomePage />} />
+            <Route
+              path="research"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <ResearchPage />
+                </Suspense>
+              }
+            />
             <Route
               path="commodities"
               element={

@@ -160,17 +160,17 @@ export function SocialMonitorPage() {
       if (keyword) query.set('keyword', keyword)
       return Promise.all([
         api<Status>('/status', undefined, signal),
-        api<Feed>(`/posts?${query}`, undefined, signal),
+        view === 'feed' ? api<Feed>(`/posts?${query}`, undefined, signal) : null,
       ])
     },
-    [page, authorFilter, platformFilter, keyword],
+    [page, authorFilter, platformFilter, keyword, view],
   )
 
   const { refresh, cancel: cancelLoad } = usePolling(
     load,
     ([nextStatus, nextFeed]) => {
       setStatus(nextStatus)
-      setFeed(nextFeed)
+      if (nextFeed) setFeed(nextFeed)
       setLoadError('')
     },
     (reason) => setLoadError(reason instanceof Error ? reason.message : '动态加载失败，请重试'),

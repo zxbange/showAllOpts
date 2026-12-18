@@ -20,7 +20,7 @@ export function MicrocapPage() {
   const [view, setView] = useState<TemperatureView>('score')
   const [overlay, setOverlay] = useState(true)
   const loader = useCallback((signal: AbortSignal) => getMicrocapHistory(days, signal), [days])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'microcap-temperature')
   const latest = data?.latest
   return (
     <div className="page-enter microcap-page">

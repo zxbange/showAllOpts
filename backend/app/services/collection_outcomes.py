@@ -3,13 +3,14 @@
 Never substitute the last success for a newer failure. Starting/running/skipped jobs
 are not terminal successes and do not change the last completed result.
 """
-from contextlib import contextmanager
-from datetime import datetime, timezone
-import logging
 import json
+import logging
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from functools import lru_cache
 
 from app.services.collection_errors import sanitize_error
-import sqlite3
 
 LOG = logging.getLogger(__name__)
 
@@ -206,9 +207,17 @@ def latest_outcomes(settings):
         return {'items': items}
     try:
         with database(settings) as db:
-            rows = [db.execute('SELECT r.module,r.run_key,r.outcome,r.finished_at,r.trigger,d.payload '
-                               'FROM results r LEFT JOIN result_details d ON d.module=r.module AND d.run_key=r.run_key '
-                               'WHERE r.module=? ORDER BY r.finished_at DESC,r.rowid DESC LIMIT 1', (key,)).fetchone() for key in MODULES]
+            # One consistent SELECT, retaining the indexed top-1 lookup per module.
+            places = ','.join(['(?)'] * len(MODULES))
+            rows = db.execute(
+                f'WITH keys(module) AS (VALUES {places}) '
+                'SELECT r.module,r.run_key,r.outcome,r.finished_at,r.trigger,d.payload '
+                'FROM keys k JOIN results r ON r.rowid=('
+                'SELECT rowid FROM results WHERE module=k.module '
+                'ORDER BY finished_at DESC,rowid DESC LIMIT 1) '
+                'LEFT JOIN result_details d ON d.module=r.module AND d.run_key=r.run_key',
+                MODULES,
+            ).fetchall()
         for row in rows:
             if row is not None and row['module'] in items:
                 if row['module'] in unresolved and (not unresolved[row['module']] or row['run_key'] != unresolved[row['module']]):
@@ -240,6 +249,7 @@ TASK_MODULES = {
 
 def record_task(settings, task, *, outcome, scheduled, run_key=None, error_details=None):
     from uuid import uuid4
+
     from app.services.collection_notifications import capture_task_outcome
     capture_task_outcome(task, outcome, error_details)
     run_key = run_key or uuid4().hex
@@ -248,9 +258,27 @@ def record_task(settings, task, *, outcome, scheduled, run_key=None, error_detai
                        trigger='scheduled' if scheduled else 'manual', error_details=error_details)
 
 
+def _stamp(path):
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+
+@lru_cache(maxsize=32)
+def _legacy_state(path, stamp, wal_stamp):
+    # Cache only terminal evidence, never the raw task payload.
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=1)) as db:
+        row = db.execute('SELECT payload FROM state WHERE id=1').fetchone()
+    value = json.loads(row[0]) if row else {}
+    keys = ('active', 'outcome', 'checkedAt', 'phase', 'stage', 'last_success_at', 'error',
+            'run_id', 'last_attempt_at', 'startedAt', 'trigger', 'current_slot', 'current_scheduled_slot')
+    return {key: value.get(key) for key in keys} if isinstance(value, dict) else {}
+
+
 def legacy_outcomes(settings):
     """Read only dated, explicit terminal evidence. Never infer from saved data."""
-    import json
     found = {}
     sources = [('commodities', 'commodities', 'history.sqlite3'), ('cci', 'cci-coal', 'history.sqlite3'),
                ('cash_cow', 'cash-cow', 'screen.sqlite3'), ('growth_dividend', 'growth-dividend', 'history.sqlite3'),
@@ -261,12 +289,7 @@ def legacy_outcomes(settings):
         if not path.exists():
             continue
         try:
-            db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=1)
-            try:
-                row = db.execute('SELECT payload FROM state WHERE id=1').fetchone()
-            finally:
-                db.close()
-            state = json.loads(row[0]) if row else {}
+            state = _legacy_state(path, _stamp(path), _stamp(path.with_name(path.name + '-wal')))
             if not isinstance(state, dict):
                 continue
             if state.get('active'):

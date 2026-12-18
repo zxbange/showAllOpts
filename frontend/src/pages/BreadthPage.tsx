@@ -22,7 +22,7 @@ export function BreadthPage() {
   const [view, setView] = useState<BreadthView>('counts')
   const [strengthView, setStrengthView] = useState<BreadthView>('strength')
   const loader = useCallback((signal: AbortSignal) => getBreadthHistory(days, signal), [days])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'microcap-breadth')
   const latest = data?.latest
   return (
     <div className="page-enter breadth-page">

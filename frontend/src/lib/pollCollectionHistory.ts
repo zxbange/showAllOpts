@@ -22,11 +22,20 @@ export function pollCollectionHistory(
       if (!stopped) onUnavailable()
     } finally {
       clearTimeout(timeout)
-      if (!stopped) next = setTimeout(poll, 15000)
+      timeout = undefined
+      if (!stopped && (typeof document === 'undefined' || !document.hidden))
+        next = setTimeout(poll, 15000)
     }
   }
-  void poll()
+  function visibility() {
+    clearTimeout(next)
+    if (!document.hidden && !timeout) void poll()
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visibility)
+  if (typeof document === 'undefined' || !document.hidden) void poll()
   return () => {
+    if (typeof document !== 'undefined')
+      document.removeEventListener('visibilitychange', visibility)
     stopped = true
     request?.abort()
     clearTimeout(next)

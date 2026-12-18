@@ -3,8 +3,10 @@ import { PageActionButton } from '../components/PageActionButton'
 import { CollectionOutcomeLight } from '../components/CollectionOutcome'
 import { PageHeaderActions } from '../components/PageHeaderActions'
 import { PageHeader } from '../components/PageHeader'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useResource } from '../hooks/useResource'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../components/AccountAccess'
+import { api as research } from '../api/research'
 import { apiFetch } from '../api/http'
 import '../styles/holdings.css'
 
@@ -44,6 +46,7 @@ type Status = {
   configured: boolean
   baseline: boolean
   rows: Position[]
+  quote_version?: string
   version: number
   window_open: boolean
   trading_day: boolean | null
@@ -96,7 +99,145 @@ export function PersonalHoldingsPage() {
   )
 }
 
+type Archive = {
+  dates: string[]
+  items: { day: string; observed_at: string; totals: Record<string, string> }[]
+}
+
+function Valuations() {
+  const [date, select] = useState('')
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      request<Archive>('/valuations' + (date ? '?day=' + date : ''), undefined, signal),
+    [date],
+  )
+  const { data, error, reload, loading } = useResource(load)
+  const [current, previous] = data?.items ?? []
+  return (
+    <div>
+      <p>
+        仅保存当日 15 点后已观测且收盘估值完整的策略总额。仓位变化会影响市值，差额不能代表收益。
+      </p>
+      <label>
+        估值日期{' '}
+        <select value={date} onChange={(e) => select(e.target.value)}>
+          <option value="">最新</option>
+          {data?.dates.map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
+      </label>{' '}
+      <button className="button" disabled={loading} onClick={reload}>
+        刷新估值历史
+      </button>
+      <p role="status">
+        {error ??
+          (loading
+            ? '读取中…'
+            : current
+              ? '持仓观测时间 ' + stamp(current.observed_at)
+              : '暂无符合条件的记录')}
+      </p>
+      {current && (
+        <ScrollableTableRegion className="holdings-scroll" label="历史策略市值">
+          <table>
+            <thead>
+              <tr>
+                <th>策略</th>
+                <th>{current.day}（元）</th>
+                <th>{previous?.day ?? '上一记录'}（元）</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from(
+                new Set([...Object.keys(current.totals), ...Object.keys(previous?.totals ?? {})]),
+              ).map((key) => (
+                <tr key={key}>
+                  <td>{key}</td>
+                  <td>{valuationValue(current.totals, key) ?? '—'}</td>
+                  <td>{valuationValue(previous?.totals, key) ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollableTableRegion>
+      )}
+    </div>
+  )
+}
+
+type Comparison = {
+  version: number
+  dates: Record<string, string | null>
+  published: string | null
+  items: { code: string; name: string; industry: string | null; matched: string[] | null }[]
+}
+const readComparison = (signal: AbortSignal) => research<Comparison>('overlap', signal)
+const selectionNames: Record<string, string> = {
+  value: '高股息非银行',
+  bank: '高股息银行',
+  '3': '奶牛股3年',
+  '5': '奶牛股5年',
+  '10': '奶牛股10年',
+}
+function ComparisonTable({ version }: { version: number }) {
+  const { data, error, loading, reload } = useResource(readComparison, 'institution-ownership')
+  const current = data?.version === version ? data : null
+  return (
+    <>
+      <button className="button" onClick={reload} disabled={loading}>
+        刷新对照
+      </button>
+      <p role="status">
+        {error ??
+          (loading
+            ? '读取中…'
+            : !current
+              ? '持仓已变化，请刷新对照。'
+              : '行业快照 ' + (current.published || '暂无'))}
+      </p>
+      {current && (
+        <>
+          <p>
+            {Object.entries(current.dates)
+              .map(([key, d]) => selectionNames[key] + ' ' + (d ?? '未归档'))
+              .join(' · ')}
+          </p>
+          <ScrollableTableRegion className="holdings-scroll" label="持仓行业与选股对照">
+            <table>
+              <thead>
+                <tr>
+                  <th>股票</th>
+                  <th>行业</th>
+                  <th>命中的已归档名单</th>
+                </tr>
+              </thead>
+              <tbody>
+                {current.items.map((row) => (
+                  <tr key={row.code}>
+                    <td>
+                      {row.name} {row.code}
+                    </td>
+                    <td>{row.industry || '—'}</td>
+                    <td>
+                      {row.matched
+                        ? row.matched.map((key) => selectionNames[key]).join('、') || '—'
+                        : '代码无法匹配'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollableTableRegion>
+        </>
+      )}
+    </>
+  )
+}
+
 function Holdings() {
+  const [compare, showComparison] = useState(false)
+  const [expanded, expand] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -106,6 +247,7 @@ function Holdings() {
   const [historyError, setHistoryError] = useState('')
   const [loadingMore, setLoadingMore] = useState(false)
   const syncId = useRef<string | null>(null)
+  const last = useRef<Status | null>(null)
   const generation = useRef(0)
   const mutating = useRef(false)
   const mounted = useRef(true)
@@ -122,28 +264,65 @@ function Holdings() {
     mounted.current = true
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let reading = false
     async function poll() {
+      if (reading || controller.signal.aborted || document.hidden) return
+      reading = true
       const token = generation.current
       try {
         if (mutating.current) return
-        const next = await request<Status>('/status', undefined, controller.signal)
+        const prior = last.current
+        const suffix = prior?.quote_version
+          ? `?version=${prior.version}&quotes=${prior.quote_version}`
+          : ''
+        const next = await request<Status>('/status' + suffix, undefined, controller.signal)
         if (!controller.signal.aborted && token === generation.current) {
+          if (prior && prior.version === next.version && suffix) {
+            next.rows ??= prior.rows
+            if (prior.quote_version === next.quote_version)
+              next.close_valuation ??= prior.close_valuation
+          }
+          if (!next.rows) {
+            last.current = null
+            throw new Error('持仓版本已变化，将重新读取。')
+          }
+          last.current = next
           setPollError('')
-          setStatus((old) => ({
-            // Quotes and totals can change even when the holdings rows did not.
-            ...next,
-            rows: old?.version === next.version ? old.rows : next.rows,
-          }))
+          setStatus(next)
         }
       } catch (err) {
         if (!controller.signal.aborted && token === generation.current)
           setPollError((err as Error).message)
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(poll, 2000)
+        reading = false
+        const item = last.current
+        const delay =
+          !item ||
+          !item.quote_version ||
+          token !== generation.current ||
+          item.manual?.status === 'pending'
+            ? 2000
+            : item.window_open && item.enabled
+              ? 10000
+              : 60000
+        if (!controller.signal.aborted && !document.hidden) timer = setTimeout(poll, delay)
       }
     }
+    function wake() {
+      clearTimeout(timer)
+      void poll()
+    }
+    function resumeAfterOperation() {
+      // The mutation already returns the full status. Resume on the next tick.
+      clearTimeout(timer)
+      if (!reading && !document.hidden) timer = setTimeout(poll, 2000)
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('holdings-refresh', resumeAfterOperation)
     void poll()
     return () => {
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('holdings-refresh', resumeAfterOperation)
       mounted.current = false
       controller.abort()
       clearTimeout(timer)
@@ -176,7 +355,10 @@ function Holdings() {
         action === 'sync' ? { request_id: syncId.current } : {},
       )
       if (action === 'sync') syncId.current = null
-      if (mounted.current) setStatus(result)
+      if (mounted.current) {
+        last.current = result
+        setStatus(result)
+      }
     } catch (err) {
       if (mounted.current) {
         setError((err as Error).message)
@@ -184,6 +366,7 @@ function Holdings() {
     } finally {
       generation.current++
       mutating.current = false
+      if (mounted.current) window.dispatchEvent(new window.Event('holdings-refresh'))
       if (mounted.current) setBusy(false)
     }
   }
@@ -202,6 +385,12 @@ function Holdings() {
       if (mounted.current) setLoadingMore(false)
     }
   }
+  const overlap = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const [, rows] of groups)
+      for (const row of rows) counts.set(row.code, (counts.get(row.code) ?? 0) + 1)
+    return counts
+  }, [groups])
   const close = status?.close_valuation
   return (
     <div className="holdings-page">
@@ -270,6 +459,8 @@ function Holdings() {
                             <th scope="col" className="holdings-close-price">
                               收盘价
                             </th>
+                            <th>策略内占比</th>
+                            <th>持有策略数</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -281,6 +472,18 @@ function Holdings() {
                               <td className="holdings-close-price">
                                 {valuationValue(close?.prices, row.code) ?? '—'}
                               </td>
+                              <td>
+                                {Number(total) > 0 &&
+                                valuationValue(close?.prices, row.code) != null
+                                  ? (
+                                      (Number(row.amt) *
+                                        Number(valuationValue(close?.prices, row.code)) *
+                                        100) /
+                                      Number(total)
+                                    ).toFixed(2) + '%'
+                                  : '—'}
+                              </td>
+                              <td>{overlap.get(row.code)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -293,6 +496,14 @@ function Holdings() {
           </>
         )}
       </section>
+      <details className="holdings-card" onToggle={(e) => showComparison(e.currentTarget.open)}>
+        <summary>持仓行业与选股对照</summary>
+        {compare && status && <ComparisonTable key={status.version} version={status.version} />}
+      </details>
+      <details className="holdings-card" onToggle={(e) => expand(e.currentTarget.open)}>
+        <summary>历史策略市值</summary>
+        {expanded && <Valuations key={status?.version} />}
+      </details>
       <section className="holdings-card holdings-history" aria-label="仓位变动">
         <div className="holdings-section-title">
           <h2>仓位变动</h2>

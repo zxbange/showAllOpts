@@ -223,3 +223,19 @@ def test_automatic_close_check_reports_no_token_and_partial(fixture, monkeypatch
     monkeypatch.setattr(holdings_close, 'fetch_daily_closes', lambda day, token: {'000001.SZ': '12'})
     assert collect(monitor, current, MONDAY, '15:31')
     assert monitor.status()['close_check']['status'] == 'partial'
+
+
+@pytest.mark.parametrize('at, published', [('14:59', False), ('15:00', True)])
+def test_close_history_requires_same_day_after_close(fixture, monkeypatch, at, published):
+    monitor, current = fixture
+    with monitor.db() as db:
+        state = monitor.state(db)
+        state['observed_at'] = moment(MONDAY, at).isoformat()
+        monitor.write(db, state)
+    monkeypatch.setattr(holdings_close, 'fetch_daily_closes', lambda *_: {'000001.SZ': '12.34'})
+    assert collect(monitor, current, MONDAY, '15:30')
+    result = monitor.valuations()
+    assert bool(result['dates']) == published
+    if published:
+        assert result['items'][0]['totals'] == {'A': '30.85'}
+        assert monitor.valuations(FRIDAY)['items'] == []

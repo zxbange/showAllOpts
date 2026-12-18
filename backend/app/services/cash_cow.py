@@ -327,7 +327,15 @@ class CashCowScreen:
             return result
 
         def apply(payloads, db):
+            from app.core.database import database_identity
+            from app.services.research_history import archive, selection_rows
+
             meta = json.loads(payloads['3'])['snapshot']
+            for period in PERIODS:
+                result = json.loads(payloads[str(period)])
+                archive(db, database_identity(publication.config), str(period), meta['as_of'],
+                        result['snapshot'].get('rule_version', 'legacy'),
+                        selection_rows(result['items'], 'average_yield'))
             for period in PERIODS:
                 db.execute('INSERT OR REPLACE INTO snapshots VALUES(?,?)',
                     (period, payloads[str(period)]))

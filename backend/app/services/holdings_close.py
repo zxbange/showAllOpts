@@ -1,12 +1,17 @@
 """Apply same-date public closing quotes to the privately observed positions."""
-from datetime import time as wall_time
 import json
 import logging
+from datetime import datetime
+from datetime import time as wall_time
 from threading import Thread
 
 import portalocker
 
-from app.services.collection_calendar import automatic_collection_allowed, latest_due_slot, trading_day
+from app.services.collection_calendar import (
+    automatic_collection_allowed,
+    latest_due_slot,
+    trading_day,
+)
 from app.services.holdings_close_source import HoldingsCloseUnavailable, fetch_daily_closes
 from app.services.holdings_valuation import value_positions
 
@@ -40,13 +45,22 @@ def latest_check(db, ref, epoch):
 
 
 def close_valuation(db, ref, today, rows):
+    return valuation_update(db, ref, today, rows, None)[1]
+
+
+def valuation_update(db, ref, today, rows, known):
+    import hashlib
+
     current = _latest(db, ref, today) if ref else None
+    version = hashlib.sha256((current[0] + current[1] if current else '').encode()).hexdigest()
+    if known == version:
+        return version, None
     if current is None:
         _, totals = value_positions(rows, {})
-        return dict(trade_date=None, prices={}, strategy_totals=totals)
+        return version, dict(trade_date=None, prices={}, strategy_totals=totals)
     day, payload = current
     prices, totals = value_positions(rows, json.loads(payload))
-    return dict(trade_date=day, prices=prices, strategy_totals=totals)
+    return version, dict(trade_date=day, prices=prices, strategy_totals=totals)
 
 
 class HoldingsClose:
@@ -154,7 +168,7 @@ class HoldingsClose:
                 return result('cooldown')
             current = _latest(db, ref, day)
             if not manual and current and current[0] == iso_day:
-                prices, _ = value_positions(state['rows'], json.loads(current[1]))
+                prices, totals = value_positions(state['rows'], json.loads(current[1]))
                 if {row['code'] for row in state['rows']} <= prices.keys():
                     return result('complete', '当天所需收盘价均已获取')
             token = (SystemConfiguration(monitor.settings).load()['integrations']['tushare']['token'] or '').strip()
@@ -192,7 +206,14 @@ class HoldingsClose:
                         return result('unavailable', '行情覆盖较上次减少，保留原估值')
                 db.execute('INSERT OR REPLACE INTO holdings_close_values VALUES(?,?,?)',
                            (ref['id'], iso_day, json.dumps(closes, ensure_ascii=False)))
-                prices, _ = value_positions(current['rows'], closes)
+                prices, totals = value_positions(current['rows'], closes)
                 complete = {row['code'] for row in current['rows']} <= prices.keys()
+                if complete and current.get('observed_at') and all(v is not None for v in totals.values()):
+                    from app.services.research_history import archive
+
+                    observed = datetime.fromisoformat(current['observed_at']).astimezone(self.zone)
+                    if observed.date() == day and observed.time() >= wall_time(15):
+                        archive(db, ref['id'], 'positions', iso_day, 'close-v1',
+                                dict(observed_at=observed.isoformat(), totals=totals))
         LOG.info('Personal holdings daily close stored trade_date=%s complete=%s', iso_day, complete)
         return result('complete' if complete else 'partial', None if complete else '部分持仓收盘价缺失，总金额待定', stored=True)

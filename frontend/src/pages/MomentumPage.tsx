@@ -28,7 +28,7 @@ import { StatCard } from '../components/StatCard'
 import { EmptyState, ErrorState, LoadingState } from '../components/States'
 
 export function MomentumPage() {
-  const { data, error, loading, reload } = useResource(getSnapshot)
+  const { data, error, loading, reload } = useResource(getSnapshot, 'industry-momentum')
   const [search, setSearch] = useState('')
   const industries = useMemo(() => sortIndustries(data?.industries ?? []), [data])
   const visible = industries.filter((i) =>

@@ -196,21 +196,43 @@ class PersonalHoldings:
             service.save(value)
             self._apply_system_configuration_locked()
 
-    def status(self):
+    def valuations(self, day=None):
+        from app.services.research_history import versions
+
+        with portalocker.Lock(str(self.root / 'configuration.lock'), timeout=10):
+            _, _, ref = self._system_configuration()
+            with self.db() as db:
+                db.execute('BEGIN')
+                if not ref or self.state(db)['source'] != ref:
+                    return dict(dates=[], items=[])
+                dates, items = versions(db, ref['id'], 'positions', 'close-v1', day)
+                return dict(dates=dates, items=[dict(day=d, **data) for d, data in items])
+
+    def status(self, known_version=None, known_quotes=None):
         _, _, ref = self._apply_system_configuration()
         with self.db() as db:
             db.execute('BEGIN')
             state = self.state(db)
             scoped_ref = ref if state['source'] == ref else None
-            state['close_valuation'] = holdings_close.close_valuation(
-                db, scoped_ref, clock().astimezone(SHANGHAI).date(), state['rows'])
+            # A price correction can arrive independently of a position change.
+            today = clock().astimezone(SHANGHAI).date()
+            quote_version, valuation = holdings_close.valuation_update(
+                db, scoped_ref, today, state['rows'],
+                known_quotes if known_version == state['version'] else None)
+            state['quote_version'] = quote_version
+            if valuation is not None:
+                state['close_valuation'] = valuation
+            if known_version == state['version']:
+                del state['rows']
             state['close_check'] = holdings_close.latest_check(db, scoped_ref, state['epoch'])
         state.pop('source')
         state.pop('epoch')
-        state['window_open'] = in_window(clock(), self.settings)
+        from app.services.holdings_calendar import trading_day
+        moment = clock()
+        state['window_open'] = in_window(moment, self.settings)
         state['configured'] = ref is not None
-        state['trading_day'] = None
-        state['calendar_error'] = None
+        state['trading_day'] = trading_day(moment.astimezone(SHANGHAI).date())
+        state['calendar_error'] = '交易日历尚未覆盖今天，已暂停自动监控。' if state['trading_day'] is None else None
         return state
 
     def history(self, day, before=None, limit=100):

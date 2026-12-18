@@ -23,7 +23,10 @@ from app.api.routes.market_collection import router as market_collection_router
 from app.api.routes.microcap import router as microcap_router
 from app.api.routes.momentum import router as momentum_router
 
+from app.api.routes.research import router as research_router
+
 router = APIRouter(prefix='/api/v1')
+router.include_router(research_router)
 router.include_router(collection_outcomes_router)
 router.include_router(system_configuration_router)
 router.include_router(commodities_router)
@@ -76,7 +79,7 @@ def modules():
         'path': '/growth-dividend', 'status': 'available',
     }, {
         'id': 'valuation-ruler', 'name': '估值标尺',
-        'description': '沪深300点位、正PE成分股等权平均PE-TTM及2010年以来历史分位。',
+        'description': '沪深300、上证50、中证1000的静态及滚动估值与历史分位。',
         'path': '/valuation-ruler', 'status': 'available',
     }, {
         'id': 'microcap-temperature', 'name': '微盘温度计',
@@ -84,7 +87,7 @@ def modules():
         'path': '/microcap-temperature', 'status': 'available',
     }, {
         'id': 'etf-shares', 'name': 'ETF份额仪表盘',
-        'description': '跟踪沪深300与中证500 ETF 总份额及份额变化率。',
+        'description': '跟踪七类指数 ETF 份额、增减与合计流通市值。',
         'path': '/etf-shares', 'status': 'available',
     }, {
         'id': 'commodities', 'name': '大宗商品',
@@ -100,7 +103,7 @@ def modules():
         'path': '/dividend-selection', 'status': 'available',
     }, {
         'id': 'cash-cow', 'name': '奶牛股',
-        'description': '十年连续分红、现金流覆盖、合理支付率与长期股息率。',
+        'description': '近3/5/10年持续分红、现金流覆盖、合理支付率与长期股息率。',
         'path': '/cash-cow', 'status': 'available',
     }, {
         'id': 'etf-momentum', 'name': 'ETF动量热度',

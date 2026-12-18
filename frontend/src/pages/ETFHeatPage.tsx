@@ -13,7 +13,7 @@ import '../styles/etfHeat.css'
 
 const number = (n: number | null | undefined, digits = 4) => (n == null ? '—' : n.toFixed(digits))
 export function ETFHeatPage() {
-  const { data, error, loading, reload } = useResource(getETFHeat)
+  const { data, error, loading, reload } = useResource(getETFHeat, 'etf-momentum')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('全部')
   const items = data?.items ?? []
@@ -191,7 +191,7 @@ export function ETFHeatDetailPage() {
     (signal: AbortSignal) => getETFHeatHistory(code, days, signal),
     [code, days],
   )
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'etf-momentum')
   const last = data?.points[data.points.length - 1]
   const points = (field: 'score' | 'close') =>
     (data?.points ?? []).map((p) => ({
