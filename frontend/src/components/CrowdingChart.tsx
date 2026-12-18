@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { chartColors } from '../lib/chartTheme'
 import { useEffect } from 'react'
@@ -162,7 +163,7 @@ export function CrowdingChart({
                 smooth: false,
                 connectNulls: false,
                 showSymbol: false,
-                lineStyle: { width: 2.5, color: chartColors.gold },
+                lineStyle: { type: 'dashed', width: 2.5, color: chartColors.gold },
                 itemStyle: { color: chartColors.gold },
               }))
             : []),
@@ -172,11 +173,13 @@ export function CrowdingChart({
     )
   }, [data, showSmooth, chart])
   return (
-    <div
-      ref={element}
-      className="trend-chart"
-      role="img"
-      aria-label="抱团拥挤度历史折线图，支持缩放"
-    />
+    <ChartFrame title="抱团拥挤度">
+      <div
+        ref={element}
+        className="trend-chart"
+        role="img"
+        aria-label="抱团拥挤度历史折线图，支持缩放"
+      />
+    </ChartFrame>
   )
 }

@@ -1,3 +1,4 @@
+import { ChartFrame } from '../components/ChartFrame'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartNoAxesCombined, RefreshCw } from 'lucide-react'
 import { use as register } from 'echarts/core'
@@ -152,12 +153,14 @@ function SpreadChart({
     return () => mounted.dispose()
   }, [points, latest, spreadOnly])
   return (
-    <div
-      ref={element}
-      style={{ height: 340, width: '100%' }}
-      role="img"
-      aria-label={spreadOnly ? '股债利差历史走势' : '两类收益率历史走势'}
-    />
+    <ChartFrame title={spreadOnly ? '股债利差' : '两类收益率'}>
+      <div
+        ref={element}
+        style={{ height: 340, width: '100%' }}
+        role="img"
+        aria-label={spreadOnly ? '股债利差历史走势' : '两类收益率历史走势'}
+      />
+    </ChartFrame>
   )
 }
 

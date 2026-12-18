@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { createChartInstance } from '../lib/chartLifecycle'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { graphic, use as registerChartComponents } from 'echarts/core'
@@ -249,12 +250,14 @@ export function GrowthDividendChart({
           </button>
         ))}
       </div>
-      <div
-        ref={element}
-        className="trend-chart growth-dividend-chart"
-        role="img"
-        aria-label="创红比历史折线图：三条指数实线、两条比值虚线和最新有效比值的历史分位细虚线，短标签在绘图区外两侧，左轴指数点位，两组基准均使用右轴比值，支持缩放"
-      />
+      <ChartFrame title="创红比与科创红利比">
+        <div
+          ref={element}
+          className="trend-chart growth-dividend-chart"
+          role="img"
+          aria-label="创红比历史折线图：三条指数实线、两条比值虚线和最新有效比值的历史分位细虚线，短标签在绘图区外两侧，左轴指数点位，两组基准均使用右轴比值，支持缩放"
+        />
+      </ChartFrame>
       <p className="growth-dividend-benchmark-note">
         创 / 科：创红比 / 科创红利比；百分比为各自最新有效比值的历史分位（取整显示）。
         两组细虚线均读右轴，位于实际比值，按完整历史计算，缩放不变。

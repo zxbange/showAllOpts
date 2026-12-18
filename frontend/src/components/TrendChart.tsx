@@ -1,7 +1,8 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { chartColors } from '../lib/chartTheme'
 import { useEffect } from 'react'
-import { use as registerChartComponents } from 'echarts/core'
+import { connect, disconnect, use as registerChartComponents } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import {
   GridComponent,
@@ -24,12 +25,14 @@ registerChartComponents([
 ])
 
 export function TrendChart({
+  group,
   points,
   name,
   allowNegative = false,
   precision = 2,
   seriesLabel = '动量热力值',
 }: {
+  group?: string
   points: HistoryPoint[]
   name: string
   allowNegative?: boolean
@@ -38,13 +41,22 @@ export function TrendChart({
 }) {
   const { element, chart } = useEChart('canvas')
   useEffect(() => {
+    const instance = chart.current
+    if (!group || !instance) return
+    instance.group = group
+    connect(group)
+    return () => {
+      disconnect(group)
+    }
+  }, [chart, group])
+  useEffect(() => {
     chart.current?.setOption(
       {
         animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         animationDuration: 700,
         aria: {
           enabled: true,
-          description: `${name}的历史动量曲线。缺失记录以断点展示，不填充为零。`,
+          description: `${name}的${seriesLabel}曲线。缺失记录以断点展示，不填充为零。`,
         },
         grid: { left: 14, right: 24, top: 28, bottom: 76, containLabel: true },
         tooltip: {
@@ -135,11 +147,13 @@ export function TrendChart({
     )
   }, [points, name, allowNegative, precision, seriesLabel, chart])
   return (
-    <div
-      ref={element}
-      className="trend-chart"
-      role="img"
-      aria-label={`${name}历史动量折线图，支持拖动底部滑块缩放`}
-    />
+    <ChartFrame title={`${name}-${seriesLabel}`}>
+      <div
+        ref={element}
+        className="trend-chart"
+        role="img"
+        aria-label={`${name}历史${seriesLabel === '动量热力值' ? '动量' : seriesLabel}折线图，支持拖动底部滑块缩放`}
+      />
+    </ChartFrame>
   )
 }

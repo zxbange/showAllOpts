@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { useEffect } from 'react'
 import { use as registerChartComponents } from 'echarts/core'
@@ -132,11 +133,13 @@ export function BreadthChart({
     )
   }, [points, period, view, chart])
   return (
-    <div
-      className="breadth-chart"
-      ref={ref}
-      role="img"
-      aria-label={`${period}日 ${view} 历史图表`}
-    />
+    <ChartFrame title={`${period}日${view}`}>
+      <div
+        className="breadth-chart"
+        ref={ref}
+        role="img"
+        aria-label={`${period}日 ${view} 历史图表`}
+      />
+    </ChartFrame>
   )
 }

@@ -12,11 +12,13 @@ export function pollCollectionHistory(
   let next: ReturnType<typeof setTimeout> | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
   async function poll() {
+    let delay = 15000
     request = new AbortController()
     const current = request
     timeout = setTimeout(() => current.abort(), 10000)
     try {
       const result = await fetchHistory(moduleKey, current.signal)
+      delay = 60000
       if (!stopped) onData(result)
     } catch {
       if (!stopped) onUnavailable()
@@ -24,7 +26,7 @@ export function pollCollectionHistory(
       clearTimeout(timeout)
       timeout = undefined
       if (!stopped && (typeof document === 'undefined' || !document.hidden))
-        next = setTimeout(poll, 15000)
+        next = setTimeout(poll, delay)
     }
   }
   function visibility() {

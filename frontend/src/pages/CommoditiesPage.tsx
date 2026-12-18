@@ -1,3 +1,4 @@
+import { ChartFrame } from '../components/ChartFrame'
 import { ScrollableTableRegion } from '../components/ScrollableTableRegion'
 import { createChartInstance } from '../lib/chartLifecycle'
 import { PageActionButton } from '../components/PageActionButton'
@@ -158,7 +159,14 @@ function QuoteChart({ rows }: { rows: Quote[] }) {
     return () => mounted.dispose()
   }, [rows])
   return (
-    <div ref={root} className="commodity-chart" role="img" aria-label="A00铝每日报价区间与均价图" />
+    <ChartFrame title="A00铝">
+      <div
+        ref={root}
+        className="commodity-chart"
+        role="img"
+        aria-label="A00铝每日报价区间与均价图"
+      />
+    </ChartFrame>
   )
 }
 const a00CollectionTask = createCommodityCollectionTask<Data>(

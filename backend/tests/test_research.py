@@ -31,6 +31,8 @@ def test_snapshot_views(cached, engine):
             assert response.status_code == 200, response.text
         data = client.get(base + 'rotation?module=industry-momentum').json()
         assert data['items'][0]['changes']['1'] == 0
+        brief = client.get(base + 'rotation?module=industry-momentum&compact=true').json()
+        assert brief['items'][0]['changes'] == {'1': 0, '5': None}
         assert client.get(base + 'audit?full=true').json()['industry-momentum']['count'] == 2
         path = base + 'alerts/market-sentiment'
         assert client.put(path, json={'telegram': True}).status_code == 422
@@ -51,6 +53,20 @@ def test_history_isolation_and_corrections():
         assert [r['code'] for r in result['exited']] == ['A', 'C']
         db.rollback()
         assert not compare_selection(db, 'db', 'value', 'v1')['dates']
+
+
+def test_compact_rotation_compares_full_previous_universe():
+    points = [(d, str(i), 'name', i if d == 21 else -i) for d in range(1, 22) for i in range(25)]
+    full = rotation(points)
+    brief = rotation(points, compact=True)
+    assert brief['dates'] == full['dates'][:6]
+    assert len(brief['items']) == 10
+    assert brief['items'][0]['changes'] == {1: 24, 5: 24}
+    for short, original in zip(brief['items'], full['items'][:10], strict=True):
+        assert short == {
+            **{k: original[k] for k in ('code', 'rank', 'name')},
+            'changes': {k: original['changes'][k] for k in (1, 5)},
+        }
 
 
 def test_rotation_and_gaps():

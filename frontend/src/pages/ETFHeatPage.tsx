@@ -1,7 +1,7 @@
 import { HistoryRangeSwitch } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
-import { useCallback, useMemo, useState } from 'react'
+import { useId, useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ReturnLink, useVisitFilter } from '../hooks/visit'
 import { Flame, Search, TrendingUp, Layers, CheckCircle2 } from 'lucide-react'
@@ -187,6 +187,7 @@ export function ETFHeatPage() {
 }
 
 export function ETFHeatDetailPage() {
+  const group = useId()
   const { code = '' } = useParams()
   const [days, setDays] = useState(365)
   const loader = useCallback(
@@ -268,16 +269,25 @@ export function ETFHeatDetailPage() {
                 onChange={setDays}
               />
             </div>
-            <TrendChart points={points('score')} name={data.name} allowNegative precision={4} />
+            <TrendChart
+              group={group}
+              points={points('score')}
+              name={data.name}
+              allowNegative
+              precision={4}
+            />
           </section>
           <section className="panel trend-panel">
             <div className="panel-heading">
               <div>
                 <h2>收盘价（不复权）</h2>
-                <p>价格图为不复权收盘价；热度使用后复权价格计算。</p>
+                <p>
+                  两张图的时间游标与缩放区间同步。价格图为不复权收盘价；热度使用后复权价格计算。
+                </p>
               </div>
             </div>
             <TrendChart
+              group={group}
               points={points('close')}
               name={data.name}
               seriesLabel="收盘价（不复权）"

@@ -1,3 +1,4 @@
+import { NearViewport } from '../components/ChartFrame'
 import { TrendPanelHeading } from '../components/TrendPanelHeading'
 import { HistoryRangeSwitch, standardHistoryRanges } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
@@ -201,7 +202,9 @@ export function MicrocapPage() {
                 </p>
               </div>
             </div>
-            <MicrocapChart points={data.points} view="valuation" />
+            <NearViewport>
+              <MicrocapChart points={data.points} view="valuation" />
+            </NearViewport>
           </section>
           <section className="panel trend-panel">
             <div className="panel-heading">
@@ -216,7 +219,9 @@ export function MicrocapPage() {
                 </p>
               </div>
             </div>
-            <MicrocapChart points={data.points} view="profit" />
+            <NearViewport>
+              <MicrocapChart points={data.points} view="profit" />
+            </NearViewport>
           </section>
         </div>
       )}

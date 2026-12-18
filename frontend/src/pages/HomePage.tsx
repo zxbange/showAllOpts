@@ -4,7 +4,7 @@ import { ArrowUpRight, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { searchDirectory } from '../lib/directory'
 import { navigationModules as researchModules } from '../lib/modules'
-import { PageHeader } from '../components/PageHeader'
+import '../styles/page-header.css'
 import '../styles/overview.css'
 
 export function HomePage() {
@@ -28,31 +28,33 @@ export function HomePage() {
         id="research-modules"
         aria-labelledby="directory-title"
       >
-        <PageHeader>
-          <div>
-            <h1 id="directory-title">
-              全部研究模块
-              <span>{researchModules.length.toString().padStart(2, '0')}</span>
-            </h1>
+        <header className="page-header">
+          <div className="page-heading">
+            <div>
+              <h1 id="directory-title">
+                全部研究模块
+                <span>{researchModules.length.toString().padStart(2, '0')}</span>
+              </h1>
+            </div>
+            <Link className="button button-primary" to="/research">
+              研究看板 <ArrowUpRight size={15} />
+            </Link>
+            <label className="directory-search">
+              <Search size={17} />
+              <input
+                aria-label="搜索研究模块"
+                placeholder="搜索模块、指标或关键词"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {search && (
+                <button aria-label="清空模块搜索" onClick={() => setSearch('')}>
+                  <X size={15} />
+                </button>
+              )}
+            </label>
           </div>
-          <Link className="button button-primary" to="/research">
-            研究看板 <ArrowUpRight size={15} />
-          </Link>
-          <label className="directory-search">
-            <Search size={17} />
-            <input
-              aria-label="搜索研究模块"
-              placeholder="搜索模块、指标或关键词"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
-              <button aria-label="清空模块搜索" onClick={() => setSearch('')}>
-                <X size={15} />
-              </button>
-            )}
-          </label>
-        </PageHeader>
+        </header>
         <DeskShortcuts />
         <div className="directory-tools">
           <div className="directory-filters" aria-label="模块分类">

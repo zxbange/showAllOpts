@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { useEffect, useRef } from 'react'
 import { use as registerChartComponents } from 'echarts/core'
@@ -165,11 +166,13 @@ export function MarginChart({
     )
   }, [points, days, resetKey, chart])
   return (
-    <div
-      ref={element}
-      className="trend-chart margin-chart"
-      role="img"
-      aria-label="近六年两融平均维持担保比例趋势，含240%和150%参考线，支持缩放"
-    />
+    <ChartFrame title="维持担保比例">
+      <div
+        ref={element}
+        className="trend-chart margin-chart"
+        role="img"
+        aria-label="近六年两融平均维持担保比例趋势，含240%和150%参考线，支持缩放"
+      />
+    </ChartFrame>
   )
 }

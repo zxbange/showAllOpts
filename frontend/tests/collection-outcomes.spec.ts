@@ -3,6 +3,7 @@ import { test, expect } from './fixtures'
 test('shared collection lamps follow new completed results without changing tab names', async ({
   page,
 }) => {
+  await page.clock.install()
   let outcome = 'success'
   let unavailable = false
   await page.route('**/api/v1/collection-outcomes', (route) =>
@@ -34,11 +35,13 @@ test('shared collection lamps follow new completed results without changing tab 
   await expect(bank.locator('.collection-outcome--success')).toBeVisible()
   await expect(nonbank.getByRole('img')).toHaveAttribute('title', /最近一次已结束手动采集：成功/)
   outcome = 'failed'
+  await page.clock.fastForward(30000)
   await expect(bank.locator('.collection-outcome--failed')).toBeVisible({ timeout: 10000 })
   await bank.click()
   await expect(bank).toHaveAttribute('aria-current', 'page')
   await expect(nonbank.locator('.collection-outcome--failed')).toBeVisible()
   unavailable = true
+  await page.clock.fastForward(30000)
   await expect(bank.getByRole('img')).toHaveAttribute('title', /状态暂不可用/, { timeout: 10000 })
   await expect(bank.locator('.collection-outcome--success')).toHaveCount(0)
 })

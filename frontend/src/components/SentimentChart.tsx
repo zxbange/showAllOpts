@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { useEffect } from 'react'
 import { use as registerChartComponents } from 'echarts/core'
@@ -165,11 +166,13 @@ export function SentimentChart({ points }: { points: SentimentPoint[] }) {
     )
   }, [points, chart])
   return (
-    <div
-      ref={element}
-      className="trend-chart sentiment-chart"
-      role="img"
-      aria-label="市场热度历史折线图：站上20日均线股票比例，冰点线20%，过热线80%，支持缩放"
-    />
+    <ChartFrame title="市场热度">
+      <div
+        ref={element}
+        className="trend-chart sentiment-chart"
+        role="img"
+        aria-label="市场热度历史折线图：站上20日均线股票比例，冰点线20%，过热线80%，支持缩放"
+      />
+    </ChartFrame>
   )
 }

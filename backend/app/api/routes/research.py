@@ -56,7 +56,9 @@ def selection(
 
 
 @router.get('/rotation')
-def momentum_rotation(request: Request, module: Literal['industry-momentum', 'etf-momentum']):
+def momentum_rotation(
+    request: Request, module: Literal['industry-momentum', 'etf-momentum'], compact: bool = False
+):
     cache = request.app.state.cache
     if not cache.settings.cache_enabled:
         raise HTTPException(409, '请先启用本地快照。')
@@ -80,9 +82,12 @@ def momentum_rotation(request: Request, module: Literal['industry-momentum', 'et
             .where(*scope)
             .distinct()
             .order_by(model.trade_date.desc())
-            .limit(21)
+            .limit(6 if compact else 21)
         )
-        return rotation(session.execute(select(*fields).where(*scope, model.trade_date.in_(days))))
+        return rotation(
+            session.execute(select(*fields).where(*scope, model.trade_date.in_(days))),
+            compact=compact,
+        )
 
 
 @router.get('/calendar')

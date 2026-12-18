@@ -126,7 +126,7 @@ function Rotation({
       ? 'etf-momentum'
       : 'industry-momentum'
   const { data, feedback, loading, error } = useReport<{ dates: string[]; items: RotationItem[] }>(
-    'rotation?module=' + key,
+    'rotation?module=' + key + (compact ? '&compact=true' : ''),
     key,
   )
   const lags = compact ? [1, 5] : [1, 5, 10, 20]

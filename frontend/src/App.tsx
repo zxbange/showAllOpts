@@ -2,13 +2,20 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
-import { MomentumPage } from './pages/MomentumPage'
+
 import { LoadingState } from './components/States'
 import { AccountAccess } from './components/AccountAccess'
-import { SystemConfigurationPage } from './pages/SystemConfigurationPage'
-import { UsersPage } from './pages/UsersPage'
-import { PersonalHoldingsPage } from './pages/PersonalHoldingsPage'
 
+const MomentumPage = lazy(() =>
+  import('./pages/MomentumPage').then((m) => ({ default: m.MomentumPage })),
+)
+const SystemConfigurationPage = lazy(() =>
+  import('./pages/SystemConfigurationPage').then((m) => ({ default: m.SystemConfigurationPage })),
+)
+const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })))
+const PersonalHoldingsPage = lazy(() =>
+  import('./pages/PersonalHoldingsPage').then((m) => ({ default: m.PersonalHoldingsPage })),
+)
 const ManagePage = lazy(() => import('./pages/ManagePage').then((m) => ({ default: m.ManagePage })))
 const ResearchPage = lazy(() =>
   import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })),
@@ -93,8 +100,22 @@ export default function App() {
                 </Suspense>
               }
             />
-            <Route path="system-configuration" element={<SystemConfigurationPage />} />
-            <Route path="account" element={<UsersPage />} />
+            <Route
+              path="system-configuration"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <SystemConfigurationPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="account"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <UsersPage />
+                </Suspense>
+              }
+            />
             <Route
               path="manage"
               element={
@@ -128,7 +149,14 @@ export default function App() {
                 </Suspense>
               }
             />
-            <Route path="personal-holdings" element={<PersonalHoldingsPage />} />
+            <Route
+              path="personal-holdings"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <PersonalHoldingsPage />
+                </Suspense>
+              }
+            />
             <Route
               path="social-monitor"
               element={
@@ -185,7 +213,14 @@ export default function App() {
                 </Suspense>
               }
             />
-            <Route path="industry-momentum" element={<MomentumPage />} />
+            <Route
+              path="industry-momentum"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <MomentumPage />
+                </Suspense>
+              }
+            />
             <Route
               path="microcap-temperature"
               element={

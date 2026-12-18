@@ -1,0 +1,48 @@
+.chart-frame {
+  min-width: 0;
+  width: 100%;
+}
+.chart-frame:fullscreen {
+  background: white;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chart-frame:fullscreen > [role='img'] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.chart-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chart-tools button {
+  background: transparent;
+  border: 0;
+  color: var(--jade);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 11px;
+  min-height: 38px;
+  border-radius: 8px;
+}
+.chart-tools button:hover {
+  background: #edf5f3;
+}
+@media (pointer: coarse) {
+  .chart-tools button {
+    min-height: 44px;
+  }
+}
+@media print {
+  .chart-tools {
+    display: none;
+  }
+}

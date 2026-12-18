@@ -1,7 +1,7 @@
 import { VisitProvider } from '../hooks/visit'
 import { DeskProvider, useDesk } from './Desk'
 import { Finder } from './Finder'
-import { useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import {
   ChartNoAxesCombined,
   ChevronRight,
@@ -14,12 +14,15 @@ import {
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { PageHeaderActionsProvider } from './PageHeaderActions'
 import { CollectionOutcomesProvider, CollectionOutcomeLight } from './CollectionOutcome'
-import { PageCollectionHistory } from './CollectionHistory'
-import { CacheControl } from './CacheControl'
+
 import { useAuth } from './AccountAccess'
 import { accountRequest } from '../api/http'
 import { individualModules, researchModules, navigationModules, groupForPath } from '../lib/modules'
 
+const PageCollectionHistory = lazy(() =>
+  import('./CollectionHistory').then((m) => ({ default: m.PageCollectionHistory })),
+)
+const CacheControl = lazy(() => import('./CacheControl').then((m) => ({ default: m.CacheControl })))
 export function Layout() {
   const { pathname } = useLocation()
   return (
@@ -184,7 +187,11 @@ function LayoutContent() {
           </div>
           <div className="topbar-right">
             <Finder />
-            {session?.user?.role === 'admin' && <CacheControl />}
+            {session?.user?.role === 'admin' && (
+              <Suspense fallback={null}>
+                <CacheControl />
+              </Suspense>
+            )}
             <div className="account-menu">
               <span className="account-name">{session?.user?.username}</span>
               <Link to="/account">{session?.user?.role === 'admin' ? '用户管理' : '我的账号'}</Link>
@@ -207,7 +214,11 @@ function LayoutContent() {
         <main id="main-content" className="main-content">
           <PageHeaderActionsProvider key={location.pathname}>
             <Outlet />
-            <PageCollectionHistory admin={session?.user?.role === 'admin'} />
+            {!isHome && !(prefs.mask && location.pathname === '/personal-holdings') && (
+              <Suspense fallback={null}>
+                <PageCollectionHistory admin={session?.user?.role === 'admin'} />
+              </Suspense>
+            )}
           </PageHeaderActionsProvider>
         </main>
       </div>

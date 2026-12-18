@@ -94,24 +94,29 @@ def coverage(days):
     return {'start': first, 'end': last, 'missing': gaps, 'unknown_days': unknown}
 
 
-def rotation(points):
+def rotation(points, *, compact: bool = False):
     """Rank a fixed universe over recorded dates. Keep tied scores in code order."""
     by_day = {}
     for day, code, name, score in points:
         group = by_day.setdefault(day, [])
         if score is not None:
             group.append((code, name, score))
-    dates = sorted(by_day, reverse=True)[:21]
+    dates = sorted(by_day, reverse=True)[: 6 if compact else 21]
     ranks = []
     for day in dates:
         rows = sorted(by_day[day], key=lambda row: (-row[2], row[0]))
         ranks.append({row[0]: (i, row[1]) for i, row in enumerate(rows, 1)})
     items = []
     for code, (rank, name) in (ranks[0] if ranks else {}).items():
+        if compact and rank > 10:
+            break
         changes = {}
-        for lag in (1, 5, 10, 20):
+        for lag in (1, 5) if compact else (1, 5, 10, 20):
             old = ranks[lag].get(code) if len(ranks) > lag else None
             changes[lag] = old[0] - rank if old else None
+        if compact:
+            items.append(dict(code=code, name=name, rank=rank, changes=changes))
+            continue
         streak = 0
         for reading in ranks:
             if code not in reading or reading[code][0] > 10:

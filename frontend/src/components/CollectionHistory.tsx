@@ -11,12 +11,14 @@ import '../styles/collection-history.css'
 import { pollCollectionHistory } from '../lib/pollCollectionHistory'
 
 export function CollectionHistoryFrame({
+  onExpand,
   children,
   hasRecords,
   loading = false,
   error = '',
   title = '最近采集记录',
 }: {
+  onExpand?: (expanded: boolean) => void
   children?: ReactNode
   hasRecords: boolean
   loading?: boolean
@@ -24,7 +26,7 @@ export function CollectionHistoryFrame({
   title?: string
 }) {
   return (
-    <details className="collection-history">
+    <details className="collection-history" onToggle={(e) => onExpand?.(e.currentTarget.open)}>
       <summary>{title}</summary>
       <p className="collection-history-note">显示最近 5 次记录 · 错误详情可展开</p>
       {error && (
@@ -88,6 +90,7 @@ export function CollectionHistoryError({
 }
 
 function CollectionHistoryContent({ moduleKey, title }: { moduleKey: string; title?: string }) {
+  const [expanded, setExpanded] = useState(false)
   const [items, setItems] = useState<CollectionHistoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -98,28 +101,31 @@ function CollectionHistoryContent({ moduleKey, title }: { moduleKey: string; tit
       : `${data.items[moduleKey]?.finished_at}/${data.items[moduleKey]?.outcome}/${data.items[moduleKey]?.publication_recovered_at}`
   useEffect(
     () =>
-      pollCollectionHistory(
-        moduleKey,
-        getPageCollectionHistory,
-        (result) => {
-          setItems(result.items)
-          setError('')
-          setLoading(false)
-        },
-        () => {
-          setError(
-            moduleKey === 'social-feed'
-              ? '微博 / 雪球记录未能全部读取，无法确认合并的最近 5 次记录'
-              : '暂时无法读取最新采集记录',
-          )
-          setLoading(false)
-        },
-      ),
-    [moduleKey, latest],
+      !expanded
+        ? undefined
+        : pollCollectionHistory(
+            moduleKey,
+            getPageCollectionHistory,
+            (result) => {
+              setItems(result.items)
+              setError('')
+              setLoading(false)
+            },
+            () => {
+              setError(
+                moduleKey === 'social-feed'
+                  ? '微博 / 雪球记录未能全部读取，无法确认合并的最近 5 次记录'
+                  : '暂时无法读取最新采集记录',
+              )
+              setLoading(false)
+            },
+          ),
+    [moduleKey, latest, expanded],
   )
   return (
     <section className="panel collection-history-panel" data-history-module={moduleKey}>
       <CollectionHistoryFrame
+        onExpand={setExpanded}
         title={title}
         hasRecords={items.length > 0}
         loading={loading}

@@ -67,6 +67,7 @@ test('microcap module, metric selection, index overlay, range and financial char
   await page.getByRole('link', { name: '进入微盘观察', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('微盘温度计')
   await expect(page.locator('.stats-grid')).toContainText('60.0')
+  await page.locator('.microcap-secondary .trend-panel').last().scrollIntoViewIfNeeded()
   await expect(page.locator('.trend-chart canvas')).toHaveCount(3)
   await expect(page.getByRole('img', { name: '微盘综合温度历史曲线' })).toBeVisible()
   await page.getByRole('button', { name: '相对估值', exact: true }).click()

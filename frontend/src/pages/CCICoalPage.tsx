@@ -1,3 +1,4 @@
+import { ChartFrame } from '../components/ChartFrame'
 import { ScrollableTableRegion } from '../components/ScrollableTableRegion'
 import { createChartInstance } from '../lib/chartLifecycle'
 import { PageActionButton } from '../components/PageActionButton'
@@ -130,7 +131,9 @@ function CoalChart({ rows }: { rows: Quote[] }) {
     return () => mounted.dispose()
   }, [rows])
   return (
-    <div className="commodity-chart" ref={root} role="img" aria-label="CCI动力煤三档价格走势" />
+    <ChartFrame title="CCI动力煤">
+      <div className="commodity-chart" ref={root} role="img" aria-label="CCI动力煤三档价格走势" />
+    </ChartFrame>
   )
 }
 const cciCollectionTask = createCommodityCollectionTask<Data>(

@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { chartColors } from '../lib/chartTheme'
 import { useEffect } from 'react'
@@ -172,6 +173,8 @@ export function MicrocapChart({
     )
   }, [points, view, overlayIndex, title, chart])
   return (
-    <div ref={element} className="trend-chart" role="img" aria-label={`微盘${title}历史曲线`} />
+    <ChartFrame title={`微盘${title}`}>
+      <div ref={element} className="trend-chart" role="img" aria-label={`微盘${title}历史曲线`} />
+    </ChartFrame>
   )
 }

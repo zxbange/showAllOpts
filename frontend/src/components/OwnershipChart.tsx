@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { createChartInstance } from '../lib/chartLifecycle'
 import { useEffect, useRef } from 'react'
 import { use as registerChartComponents } from 'echarts/core'
@@ -114,5 +115,9 @@ export function OwnershipChart({
     mounted.observe()
     return () => mounted.dispose()
   }, [dates, values, counts, title, metric])
-  return <div ref={ref} className="ownership-chart" role="img" aria-label={title} />
+  return (
+    <ChartFrame title={title}>
+      <div ref={ref} className="ownership-chart" role="img" aria-label={title} />
+    </ChartFrame>
+  )
 }

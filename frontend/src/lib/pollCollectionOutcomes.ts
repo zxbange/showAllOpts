@@ -13,11 +13,13 @@ export function pollCollectionOutcomes(
   let timer: ReturnType<typeof setTimeout> | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
   async function poll() {
+    let delay = 5000
     request = new AbortController()
     const current = request
     timeout = setTimeout(() => current.abort(), 10000)
     try {
       const next = await fetchOutcomes(current.signal)
+      if (!Object.values(next.items).some((item) => item?.running)) delay = 30000
       if (!stopped) onData(next)
     } catch {
       if (!stopped) onUnavailable()
@@ -25,7 +27,7 @@ export function pollCollectionOutcomes(
       clearTimeout(timeout)
       timeout = undefined
       if (!stopped && (typeof document === 'undefined' || !document.hidden))
-        timer = setTimeout(poll, 5000)
+        timer = setTimeout(poll, delay)
     }
   }
   function visibility() {

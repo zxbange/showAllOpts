@@ -1,3 +1,4 @@
+import { ChartFrame } from './ChartFrame'
 import { useEChart } from '../hooks/useEChart'
 import { useEffect } from 'react'
 import { use as registerChartComponents } from 'echarts/core'
@@ -112,11 +113,13 @@ export function ETFChart({
     )
   }, [data, marketValue, selected, chart])
   return (
-    <div
-      ref={element}
-      className="etf-chart"
-      role="img"
-      aria-label={marketValue ? 'ETF合计流通市值曲线' : 'ETF总份额曲线'}
-    />
+    <ChartFrame title={marketValue ? 'ETF流通市值' : 'ETF份额'}>
+      <div
+        ref={element}
+        className="etf-chart"
+        role="img"
+        aria-label={marketValue ? 'ETF合计流通市值曲线' : 'ETF总份额曲线'}
+      />
+    </ChartFrame>
   )
 }
