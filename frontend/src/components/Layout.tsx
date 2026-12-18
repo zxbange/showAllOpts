@@ -105,14 +105,16 @@ function LayoutContent() {
             <span>
               {isHome
                 ? '总览'
-                : location.pathname === '/personal-holdings'
-                  ? '个人持仓'
-                  : location.pathname === '/system-configuration'
-                    ? '系统配置'
-                    : (group?.name ??
-                      researchModules.find((module) => location.pathname.startsWith(module.path))
-                        ?.name ??
-                      '研究模块')}
+                : location.pathname === '/research'
+                  ? '研究看板'
+                  : location.pathname === '/personal-holdings'
+                    ? '个人持仓'
+                    : location.pathname === '/system-configuration'
+                      ? '系统配置'
+                      : (group?.name ??
+                        researchModules.find((module) => location.pathname.startsWith(module.path))
+                          ?.name ??
+                        '研究模块')}
               {location.pathname.includes('/industries/') ? ' / 趋势详情' : ''}
             </span>
           </div>

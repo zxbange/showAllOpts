@@ -33,6 +33,11 @@ class OwnershipRepository:
         return list(self.session.scalars(select(OwnershipReport.report_date).where(
             OwnershipReport.report_date <= today).distinct().order_by(OwnershipReport.report_date.desc())))
 
+    def prior_reports(self, period):
+        statement = select(OwnershipReport.code, OwnershipReport.updated_at, OwnershipReport.payload).where(
+            OwnershipReport.report_date == period)
+        return self.session.execute(statement.execution_options(yield_per=256))
+
     def period_rows(self, period):
         return self.session.execute(select(OwnershipReport, OwnershipStock).join(
             OwnershipStock, OwnershipStock.code == OwnershipReport.code

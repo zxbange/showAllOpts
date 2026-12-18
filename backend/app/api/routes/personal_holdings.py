@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, SecretStr
@@ -6,14 +7,17 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.routes.accounts import require_admin
 from app.services.accounts import AccountError
-from app.services.holdings_snapshot import HoldingsError
 from app.services.database_sources import SourceError
+from app.services.holdings_snapshot import HoldingsError
 
 router = APIRouter(prefix='/personal-holdings', tags=['个人持仓'], dependencies=[Depends(require_admin)])
 
 
 def service(request: Request):
     return request.app.state.personal_holdings
+
+
+Monitor = Annotated[object, Depends(service)]
 
 
 class Connection(BaseModel):
@@ -51,8 +55,11 @@ async def safe_call(function, *args):
 
 
 @router.get('/status')
-async def status(monitor=Depends(service)):
-    return await safe_call(monitor.status)
+async def status(monitor: Monitor, version: int | None = Query(None, ge=0),
+                 quotes: str | None = Query(None, pattern=r'^[0-9a-f]{64}$')):
+    if version is None:
+        return await safe_call(monitor.status)
+    return await safe_call(monitor.status, version, quotes)
 
 
 @router.get('/configuration')
@@ -98,3 +105,8 @@ class SyncRequest(BaseModel):
 @router.post('/sync')
 async def sync(body: SyncRequest, monitor=Depends(service)):
     return await safe_call(monitor.request_sync, body.request_id)
+
+
+@router.get('/valuations')
+async def valuations(monitor: Monitor, day: str | None = Query(None, pattern=r'^\d{4}-\d{2}-\d{2}$')):
+    return await safe_call(monitor.valuations, day)

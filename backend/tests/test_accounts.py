@@ -165,3 +165,17 @@ def test_admin_user_management_and_existing_password_does_not_echo(site):
     assert client.post('/api/auth/users', json={'username': 'new-user', 'password': PASSWORD}).status_code == 409
     assert client.post('/api/auth/users', json={'username': 'short', 'password': 'short'}).status_code == 400
     assert client.post('/api/auth/register', json={'username': 'public', 'password': PASSWORD}).status_code == 404
+
+
+def test_private_collection_metadata_follows_role(site):
+    _, client, _, _ = site
+    base = '/api/v1/collection-outcomes'
+    history = base + '/history?module=personal-holdings'
+    sign_in(client, 'reader')
+    assert 'personal-holdings' not in client.get(base).json()['items']
+    assert client.get(history).status_code == 403
+    for path in ("research/calendar", "research/alerts", "research/audit", "research/overlap", "personal-holdings/valuations"):
+        assert client.get("/api/v1/" + path).status_code == 403
+    sign_in(client)
+    assert 'personal-holdings' in client.get(base).json()['items']
+    assert client.get(history).status_code == 200

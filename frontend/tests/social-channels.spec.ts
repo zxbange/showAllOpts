@@ -34,6 +34,10 @@ async function mockMonitor(page: Page, configured = false) {
   const changes: Record<string, unknown>[] = []
   const tests: string[] = []
   await page.route('**/api/v1/**', async (route) => {
+    if (route.request().url().endsWith('/research/calendar'))
+      return route.fulfill({
+        json: { years: [2026], warning: null, remaining: 90, unknown_from: '2027-01-01' },
+      })
     if (route.request().url().includes('/system-configuration'))
       return route.fulfill({
         json: {
@@ -125,8 +129,16 @@ test('notification channels can both run or independently stop while collection 
     feishu_webhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/test-private-hook',
     feishu_secret: 'test-private-signing-key',
   })
-  await expect(page.getByRole('group', { name: '飞书 Webhook已配置' }).getByLabel('飞书 Webhook', { exact: true })).toHaveAttribute('placeholder', '********')
-  await expect(page.getByRole('group', { name: '飞书签名密钥已配置' }).getByLabel('飞书签名密钥', { exact: true })).toHaveAttribute('placeholder', '********')
+  await expect(
+    page
+      .getByRole('group', { name: '飞书 Webhook已配置' })
+      .getByLabel('飞书 Webhook', { exact: true }),
+  ).toHaveAttribute('placeholder', '********')
+  await expect(
+    page
+      .getByRole('group', { name: '飞书签名密钥已配置' })
+      .getByLabel('飞书签名密钥', { exact: true }),
+  ).toHaveAttribute('placeholder', '********')
   expect(await page.content()).not.toContain('test-private-hook')
   expect(await page.content()).not.toContain('test-private-signing-key')
   await feishu.click()

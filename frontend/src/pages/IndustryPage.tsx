@@ -20,7 +20,7 @@ export function IndustryPage() {
     (signal: AbortSignal) => getHistory(code, days, end, signal),
     [code, days, end],
   )
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'industry-momentum')
   const name = data ? displayName(data.name) : '行业趋势'
   return (
     <div className="page-enter">

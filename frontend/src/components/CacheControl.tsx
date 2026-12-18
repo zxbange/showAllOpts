@@ -21,16 +21,23 @@ export function CacheControl() {
   const [stopping, setStopping] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
-  const signature = useRef<string | null>(null)
+  const signature = useRef<Map<string, string> | null>(null)
   const mounted = useRef(false)
   const { refresh: load } = usePolling(
     getCacheStatus,
     (result) => {
       setStatus(result)
       setError('')
-      const next = JSON.stringify(result.modules.map((m) => [m.id, m.updated_at, m.ready]))
-      if (signature.current !== null && signature.current !== next) {
-        window.dispatchEvent(new Event('data-cache-updated'))
+      const next = new Map(
+        result.modules.map((m) => [m.id, JSON.stringify([m.updated_at, m.ready])]),
+      )
+      const before = signature.current
+      if (before) {
+        const changed = [...new Set([...next.keys(), ...before.keys()])].filter(
+          (id) => before.get(id) !== next.get(id),
+        )
+        if (changed.length)
+          window.dispatchEvent(new CustomEvent('data-cache-updated', { detail: changed }))
       }
       signature.current = next
     },

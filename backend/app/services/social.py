@@ -130,6 +130,9 @@ class SocialMonitor(NotificationMixin, CubeMonitorMixin):
                     status TEXT NOT NULL, next_part INTEGER NOT NULL DEFAULT 0,
                     sent_at TEXT, last_error TEXT, UNIQUE(platform,uid,post_id));
                 CREATE INDEX IF NOT EXISTS posts_author ON posts(author_id,id);
+                CREATE INDEX IF NOT EXISTS posts_recent ON posts(published_at DESC,id DESC);
+                CREATE INDEX IF NOT EXISTS posts_platform_recent ON posts(platform,published_at DESC,id DESC);
+                CREATE INDEX IF NOT EXISTS posts_author_recent ON posts(author_id,published_at DESC,id DESC);
             ''')
             self.init_cube_schema(db)
             db.execute('BEGIN IMMEDIATE')

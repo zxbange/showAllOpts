@@ -98,17 +98,17 @@ test('all module routes remain reachable from navigation', async ({ page }) => {
   await expect(page.locator('.research-card')).toHaveCount(7)
 })
 
-test('group tabs preserve direct links, active navigation and mobile layout', async ({ page }) => {
-  await page.route('**/api/v1/**', (route) =>
-    route.fulfill({ status: 503, json: { detail: '测试无数据' } }),
-  )
-  for (const [group, first, second, label] of [
-    ['动量观察', 'industry-momentum', 'etf-momentum', 'ETF动量热度'],
-    ['市场情绪', 'etf-shares', 'market-crowding', '抱团拥挤度'],
-    ['市场情绪', 'market-crowding', 'valuation-ruler', '估值标尺'],
-    ['微盘观察', 'microcap-temperature', 'microcap-breadth', '微盘新高新低'],
-    ['业绩选股', 'dividend-selection', 'cash-cow', '奶牛股'],
-  ]) {
+for (const [group, first, second, label] of [
+  ['动量观察', 'industry-momentum', 'etf-momentum', 'ETF动量热度'],
+  ['市场情绪', 'etf-shares', 'market-crowding', '抱团拥挤度'],
+  ['市场情绪', 'market-crowding', 'valuation-ruler', '估值标尺'],
+  ['微盘观察', 'microcap-temperature', 'microcap-breadth', '微盘新高新低'],
+  ['业绩选股', 'dividend-selection', 'cash-cow', '奶牛股'],
+]) {
+  test(`group tabs preserve direct links, active navigation and mobile layout: ${first} to ${second}`, async ({ page }) => {
+    await page.route('**/api/v1/**', (route) =>
+      route.fulfill({ status: 503, json: { detail: '测试无数据' } }),
+    )
     await page.goto('/' + first)
     const tabs = page.getByRole('navigation', { name: group + '模块切换' })
     await expect(tabs).toBeVisible()
@@ -132,8 +132,8 @@ test('group tabs preserve direct links, active navigation and mobile layout', as
     await page.reload()
     await expect(tabs).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  }
-})
+  })
+}
 
 test('shared module cards stay available while loading and after failures', async ({ page }) => {
   test.setTimeout(60000)

@@ -1,43 +1,43 @@
-import logging
 import asyncio
+import logging
 import time
 import uuid
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exception_handlers import http_exception_handler
-from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import router
+from app.api.routes.accounts import require_user
+from app.api.routes.accounts import router as accounts_router
 from app.core.cache import CacheUnavailable, SnapshotCache
-from app.core.config import Settings
 from app.core.cache_schedule import CacheScheduleError
-from app.core.database import build_engine, VersionedDatabase
-from app.core.logging import ensure_logging, PollingAccessFilter
+from app.core.config import Settings
+from app.core.database import VersionedDatabase
 from app.core.diagnostics import diagnostic_details
-from app.services.social import SocialMonitor
-from app.services.social_browser import BrowserLogin
-from app.services.margin_guarantee import MarginGuarantee
-from app.services.growth_dividend import GrowthDividend
-from app.services.red_bond_spread import RedBondSpread
-from app.services.valuation_ruler import ValuationRuler
-from app.services.commodities import Commodities
-from app.services.cci_coal import CCICoal
-from app.services.cash_cow import CashCowScreen
-from app.services.earnings_schedule import EarningsScheduler
-from app.services.dividend_collection import DividendCollection
+from app.core.logging import PollingAccessFilter, ensure_logging
 from app.services.accounts import Accounts
+from app.services.cash_cow import CashCowScreen
+from app.services.cci_coal import CCICoal
+from app.services.commodities import Commodities
+from app.services.dividend_collection import DividendCollection
+from app.services.earnings_schedule import EarningsScheduler
 from app.services.etf_collection import ETFCollection
+from app.services.growth_dividend import GrowthDividend
+from app.services.margin_guarantee import MarginGuarantee
 from app.services.market_collection import MarketCollection
 from app.services.personal_holdings import PersonalHoldings
 from app.services.queue_runtime import QueueRuntime
-from app.api.routes.accounts import router as accounts_router, require_user
-from fastapi import Depends
+from app.services.red_bond_spread import RedBondSpread
+from app.services.social import SocialMonitor
+from app.services.social_browser import BrowserLogin
+from app.services.valuation_ruler import ValuationRuler
 
 logger = logging.getLogger(__name__)
 
@@ -170,12 +170,24 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             start_worker('commodities', commodities)
             start_worker('cci_coal', cci_coal)
             start_worker('earnings_schedule', earnings_schedule)
-            from app.services.collection_notifications import start_notifications, stop_notifications
+            from app.services.collection_notifications import (
+                start_notifications,
+                stop_notifications,
+            )
             start_notifications(settings)
             from app.services.system_runtime import start_runtime, stop_runtime
             start_runtime(settings)
             cleanup.push_async_callback(asyncio.to_thread, stop_runtime, settings)
             cleanup.push_async_callback(asyncio.to_thread, stop_notifications, settings)
+            from threading import Event, Thread
+
+            from app.services.research_alerts import run as monitor_alerts
+            alert_stop = Event()
+            alerts = Thread(target=monitor_alerts, args=(application.state, alert_stop),
+                            name='research-alerts', daemon=True)
+            alerts.start()
+            cleanup.push_async_callback(asyncio.to_thread, alerts.join)
+            cleanup.callback(alert_stop.set)
             application.state.lifecycle_ready = True
             logger.info('Application ready cache_enabled=%s collection_role=%s', settings.cache_enabled, role)
             try:

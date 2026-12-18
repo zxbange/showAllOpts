@@ -48,7 +48,7 @@ function StockView({
   onDataTime: (value: string | null) => void
 }) {
   const loader = useCallback((signal: AbortSignal) => getOwnership(code, signal), [code])
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'institution-ownership')
   useEffect(() => {
     onDataTime(!loading && !error ? (data?.updated_at ?? null) : null)
   }, [data, loading, error, onDataTime])
@@ -180,7 +180,7 @@ function SocialView({
     (signal: AbortSignal) => getSocialEntries(period, mode, signal),
     [period, mode],
   )
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'institution-ownership')
   useEffect(() => {
     onDataTime(!loading && !error ? (data?.updated_at ?? null) : null)
   }, [data, loading, error, onDataTime])
@@ -415,7 +415,7 @@ export function OwnershipPage() {
       term ? searchOwnership(term, signal) : Promise.resolve({ stocks: [] }),
     [term],
   )
-  const { data, error, loading, reload } = useResource(loader)
+  const { data, error, loading, reload } = useResource(loader, 'institution-ownership')
   const select = (value: string) => setParams({ code: value, tab: 'stock' })
   return (
     <div className="page-enter ownership-page">

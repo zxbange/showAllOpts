@@ -25,10 +25,11 @@ class MomentumService:
             )
         rows = self.repository.snapshot(industry_type, day)
         previous = self.repository.latest_date(industry_type, day - timedelta(days=1))
+        previous_rows = self.repository.snapshot(industry_type, previous) if previous else []
         previous_values = {
             r.industry_code: float(r.momentum)
-            for r in self.repository.snapshot(industry_type, previous)
-        } if previous else {}
+            for r in previous_rows
+        }
         items = []
         for rank, row in enumerate(rows, 1):
             score = float(row.momentum)
@@ -43,7 +44,7 @@ class MomentumService:
         scores = [i.momentum for i in items]
         return Snapshot(
             industry_type=industry_type, trade_date=day, previous_trade_date=previous,
-            updated_at=max((r.updated_at for r in rows if r.updated_at), default=None),
+            updated_at=max((r.updated_at for r in [*rows, *previous_rows] if r.updated_at), default=None),
             summary=SnapshotSummary(
                 industry_count=len(items), active_count=sum(s > 0 for s in scores),
                 average_momentum=round(sum(scores) / len(scores), 6) if scores else 0,

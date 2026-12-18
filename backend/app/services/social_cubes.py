@@ -53,6 +53,8 @@ class CubeMonitorMixin:
                 notify_status TEXT NOT NULL, next_part INTEGER NOT NULL DEFAULT 0,
                 sent_at TEXT, last_error TEXT, UNIQUE(cube_id,rebalance_id));
             CREATE INDEX IF NOT EXISTS cube_rebalances_cube ON cube_rebalances(cube_id,id);
+            CREATE INDEX IF NOT EXISTS cube_recent ON cube_rebalances(occurred_at DESC,id DESC);
+            CREATE INDEX IF NOT EXISTS cube_recent_by_id ON cube_rebalances(cube_id,occurred_at DESC,id DESC);
         ''')
         columns = {row[1] for row in db.execute('PRAGMA table_info(cubes)')}
         for name, declaration in (

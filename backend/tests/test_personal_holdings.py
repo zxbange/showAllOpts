@@ -167,7 +167,8 @@ def test_window_closes_releases_and_next_day_compares(monitor):
     assert job.history('2026-11-03')['events'][0]['kind']=='clear'
     assert not job.history('2026-11-02')['events']
     now[0]=datetime(2027,1,4,2,tzinfo=timezone.utc);assert not job.poll()
-    assert job.status()['calendar_error'] is None
+    assert job.status()['trading_day'] is None
+    assert '日历' in job.status()['calendar_error']
     now[0]=datetime(2027,1,9,2,tzinfo=timezone.utc);assert not job.poll()
     assert in_window(datetime(2026,11,2,4,tzinfo=timezone.utc))  # lunch included
 
@@ -669,3 +670,16 @@ def test_manual_close_unavailable_preserves_holdings_and_reports_partial(monitor
     assert status['rows'][0]['amt']=='200'
     assert status['close_valuation']['strategy_totals']=={'策略一':None}
     assert latest_outcomes(job.settings)['items']['personal-holdings']['outcome']=='partial'
+
+
+def test_status_reuses_only_matching_versions(monitor):
+    job = monitor[0]
+    job.set_enabled(True)
+    tick(monitor, [row()])
+    first = job.status()
+    same = job.status(first['version'], first['quote_version'])
+    assert 'rows' not in same and 'close_valuation' not in same
+    assert 'close_valuation' in job.status(first['version'], '0' * 64)
+    tick(monitor, [row(amt='50')])
+    changed = job.status(first['version'], first['quote_version'])
+    assert changed['rows'][0]['amt'] == '50' and 'close_valuation' in changed

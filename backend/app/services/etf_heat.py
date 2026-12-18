@@ -36,12 +36,13 @@ class ETFHeatService:
         current_rows = self.repository.day(head.as_of_date, list(members))
         current = ranked(current_rows)
         previous_date = self.repository.previous_day(head.as_of_date)
-        previous = {r['code']: r for r in ranked(self.repository.day(previous_date, list(members)))} if previous_date else {}
+        prior = self.repository.day(previous_date, list(members)) if previous_date else []
+        previous = {r['code']: r for r in ranked(prior)}
         for row in current:
             old = previous.get(row['code'], {})
             row['rank_change'] = old['rank']-row['rank'] if old.get('rank') is not None and row['rank'] is not None else None
             row['fund'] = members[row['code']]
-        return dict(trade_date=head.as_of_date, updated_at=max((r.updated_at for r in [head, *current_rows] if r.updated_at), default=None), previous_date=previous_date, items=current)
+        return dict(trade_date=head.as_of_date, updated_at=max((r.updated_at for r in [head, *current_rows, *prior] if r.updated_at), default=None), previous_date=previous_date, items=current)
 
     def history(self, code, days):
         head = self.repository.head()

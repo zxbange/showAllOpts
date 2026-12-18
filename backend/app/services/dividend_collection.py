@@ -506,7 +506,14 @@ class DividendCollection:
                 LOG.warning('Dividend notification metrics unavailable error_type=%s', type(exc).__name__)
             # Clearing the durable payload and recording local verification happen
             # together. A crash earlier replays the same idempotent database write.
+            from app.services.research_history import archive, selection_rows
+
             with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                for group in ('value', 'bank'):
+                    members = [row for row in records if row['method'] == group]
+                    archive(db, target, group, meta['trade_date'], meta['rule_version'],
+                            selection_rows(members, 'dividend_yield_1y'))
                 db.execute('UPDATE state SET payload=? WHERE id=1', (json.dumps(state),))
                 db.execute('DELETE FROM pending WHERE id=1')
             LOG.info('Dividend collection complete date=%s rows=%s run=%s', meta['trade_date'], written, state['run_id'])

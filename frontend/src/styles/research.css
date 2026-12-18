@@ -1,0 +1,124 @@
+.research-tools {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.research-tools h1,
+.research-tools h2 {
+  margin: 0;
+}
+.research-tools h2 {
+  font-size: 1.12rem;
+}
+.research-tools p,
+.research-tools small {
+  color: var(--muted);
+}
+.research-tools a,
+.research-launch {
+  color: var(--jade);
+  font-weight: 600;
+}
+.research-tools nav,
+.rs-head,
+.rs-line,
+.rs-feedback,
+.research-tools fieldset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.research-tools nav a {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+.research-tools nav a[aria-current] {
+  background: var(--jade);
+  color: white;
+}
+.research-tools section,
+.rs-grid > a {
+  min-width: 0;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.rs-grid,
+.rs-pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.rs-grid strong {
+  display: block;
+  font-size: 1.65rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.rs-grid small {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.rs-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+}
+.rs-feedback {
+  margin-left: auto;
+  color: var(--accent);
+}
+.rs-scroll {
+  max-height: 65vh;
+  overflow: auto;
+  margin-bottom: 18px;
+}
+.rs-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.rs-scroll :is(td, th) {
+  padding: 9px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.rs-scroll th {
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+}
+.rs-scroll details {
+  white-space: normal;
+  max-width: 27em;
+}
+.rs-line {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.research-tools fieldset {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.research-tools legend {
+  font-weight: 700;
+}
+.research-tools select,
+.research-tools input[type='number'] {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  max-width: 100%;
+}
+.research-tools input[type='number'] {
+  width: 6em;
+  margin-left: 6px;
+}

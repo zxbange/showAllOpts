@@ -1,3 +1,4 @@
+import { CalendarNotice } from '../components/CalendarNotice'
 import { PageHeader } from '../components/PageHeader'
 import { SystemTaskConfiguration } from '../components/SystemTaskConfiguration'
 import { SystemRuntimeConfiguration } from '../components/SystemRuntimeConfiguration'
@@ -150,6 +151,7 @@ function Editor() {
           <a href="#settings-notifications">社交通知</a>
         </nav>
       </PageHeader>
+      <CalendarNotice />
       {error && (
         <p role="alert" className="system-settings-error">
           {error}

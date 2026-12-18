@@ -249,3 +249,15 @@ def test_business_updated_at_ignores_newer_stock_directory_and_future_rows(clien
     session.commit()
     assert client.get('/api/v1/institution-ownership/stocks/600010').json()['updated_at'] == '2026-10-02T00:00:00'
     assert client.get('/api/v1/institution-ownership/social-entries?period=2026-09-30').json()['updated_at'] == '2026-10-01T00:00:00'
+
+
+def test_increase_timestamp_uses_revised_prior_report(client, session):
+    code = '600001.XSHG'
+    session.add(OwnershipStock(code=code, name='示例', updated_at=datetime(2026, 6, 30)))
+    for month, shares, stamp in [(6, 160, datetime(2026, 12, 15)), (9, 200, datetime(2026, 10, 26))]:
+        payload = {'social_complete': True, 'float_members': [{'is_social': True, 'shares': shares}]}
+        session.add(OwnershipReport(code=code, report_date=date(2026, month, 30), payload=payload, updated_at=stamp))
+    session.commit()
+    data = client.get('/api/v1/institution-ownership/social-entries?period=2026-09-30&mode=increase').json()
+    assert data['items'][0]['change_shares'] == 40
+    assert data['updated_at'] == datetime(2026, 12, 15).isoformat()

@@ -19,7 +19,7 @@ export function usePolling<T>(
   }, [])
   const refresh = useCallback(async (): Promise<void> => {
     cancel()
-    if (!mounted.current) return
+    if (!mounted.current || document.hidden) return
     const controller = new AbortController()
     active.current = controller
     const load = handlers.current.loader
@@ -41,9 +41,15 @@ export function usePolling<T>(
   }, [cancel])
 
   useEffect(() => {
+    function visibility() {
+      if (document.hidden) cancel()
+      else void refresh().catch((reason: unknown) => handlers.current.onError(reason))
+    }
+    document.addEventListener('visibilitychange', visibility)
     mounted.current = true
     void refresh().catch((error: unknown) => handlers.current.onError(error))
     return () => {
+      document.removeEventListener('visibilitychange', visibility)
       mounted.current = false
       cancel()
     }

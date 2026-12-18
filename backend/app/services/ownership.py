@@ -84,7 +84,11 @@ def social_total(payload, field="shares"):
 
 
 def social_increase(current, previous):
-    current_total, previous_total = social_total(current), social_total(previous)
+    return compare_total(current, social_total(previous))
+
+
+def compare_total(current, previous_total):
+    current_total = social_total(current)
     if current_total is None or previous_total is None:
         return {'status': 'unknown'}
     current_ratio = social_total(current, 'ratio')
@@ -124,10 +128,18 @@ class OwnershipService:
         if period > latest_quarter(today) or (period.month, period.day) not in ((3,31),(6,30),(9,30),(12,31)):
             raise HTTPException(422, '请选择已结束的季度末日期。')
         rows = self.repository.period_rows(period)
-        previous = {r.code: r.payload for r, _ in self.repository.period_rows(latest_quarter(period))} if mode == 'increase' else {}
+        previous = {}
+        updated = max((r.updated_at for r, _ in rows if r.updated_at), default=None)
+        if mode == 'increase' and rows:
+            codes = {r.code for r, _ in rows}
+            for prior in self.repository.prior_reports(latest_quarter(period)):
+                if prior.code in codes:
+                    previous[prior.code] = social_total(prior.payload)
+                    if prior.updated_at and (not updated or prior.updated_at > updated):
+                        updated = prior.updated_at
         items, unknown, eligible = [], 0, 0
         for report, stock in rows:
-            social = social_increase(report.payload, previous.get(report.code)) if mode == 'increase' else disclosed_social_entry(report.payload.get('social_entry', {}))
+            social = compare_total(report.payload, previous.get(report.code)) if mode == 'increase' else disclosed_social_entry(report.payload.get('social_entry', {}))
             if social.get('status') != 'comparable':
                 unknown += 1
                 continue
@@ -145,6 +157,6 @@ class OwnershipService:
         items.sort(key=lambda r: (r.get(sort_key) is None, -(r.get(sort_key) or 0), r['code']))
         periods = sorted(set(self.repository.periods(today) + [latest_quarter(today)]), reverse=True)
         return {'period': period, 'periods': periods, 'items': items,
-                'updated_at': max((r.updated_at for r, _ in rows if r.updated_at), default=None),
+                'updated_at': updated,
                 'comparable_count': eligible, 'unknown_count': unknown,
                 'collected_count': len(rows)}

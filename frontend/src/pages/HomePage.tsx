@@ -31,6 +31,9 @@ export function HomePage() {
               <span>{researchModules.length.toString().padStart(2, '0')}</span>
             </h1>
           </div>
+          <Link className="button button-primary" to="/research">
+            研究看板 <ArrowUpRight size={15} />
+          </Link>
           <label className="directory-search">
             <Search size={17} />
             <input
