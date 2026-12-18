@@ -31,7 +31,12 @@ export function recentShareRows(data: ETFHistory) {
   return { dates, rows }
 }
 
-export function chartSeries(data: ETFHistory, relative: boolean, selected: string | null) {
+export function chartSeries(
+  data: ETFHistory,
+  relative: boolean,
+  selected: string | null,
+  peer?: string,
+) {
   const dates = [
     ...new Set([
       ...(data.market_values ?? []).map((point) => point.date),
@@ -39,7 +44,7 @@ export function chartSeries(data: ETFHistory, relative: boolean, selected: strin
     ]),
   ].sort()
   const series = data.funds.flatMap((fund, index) => {
-    if (selected && fund.code !== selected) return []
+    if (selected && fund.code !== selected && fund.code !== peer) return []
     const points = new Map(fund.points.map((point) => [point.date, point]))
     return [
       {

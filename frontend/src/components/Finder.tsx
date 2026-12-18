@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, Star, X, LayoutGrid, UserRound, House, ChartNoAxesCombined } from 'lucide-react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { searchDirectory } from '../lib/directory'
 import { groupForPath, navigationModules } from '../lib/modules'
 import { useDesk } from './Desk'
@@ -14,7 +14,6 @@ export function Finder() {
   const [shown, setShown] = useState(false)
   const [query, setQuery] = useState('')
   const { pathname, key } = useLocation()
-  const go = useNavigate()
   const results = searchDirectory(query)
   function open() {
     if (!dialog.current || dialog.current.open) return
@@ -57,7 +56,7 @@ export function Finder() {
           <House />
           首页
         </NavLink>
-        <NavLink to="/research">
+        <NavLink to="/research?tab=summary">
           <ChartNoAxesCombined />
           看板
         </NavLink>
@@ -112,8 +111,7 @@ export function Finder() {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing && results[0]) {
-                go(results[0].path)
-                dialog.current?.close()
+                dialog.current?.querySelector<HTMLAnchorElement>('.finder-list a')?.click()
               }
             }}
           />

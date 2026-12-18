@@ -18,6 +18,7 @@ from app.models.crowding import MarketCrowding
 from app.models.sentiment import MarketSentiment
 from app.repositories.microcap import MicrocapRepository
 from app.services.holdings_calendar import first_uncovered_day
+from app.services.market_provenance import history_provenance
 from app.services.momentum import china_today
 
 NAMES = {
@@ -37,39 +38,58 @@ def observation(state, key, today):
     if key == 'calendar':
         gap = first_uncovered_day(today, horizon_days=46)
         return (today, (gap - today).days) if gap else None
+    points = recent_observations(state, key, today, 1)
+    return points[0] if points else None
+
+
+def recent_observations(state, key, today, limit, request=None):
+    """Newest first, within a single series and calculation method."""
     if key in ('market-sentiment', 'market-crowding', 'microcap-temperature'):
         if not state.cache.settings.cache_enabled:
-            return None
+            return []
         with state.cache.session(key) as session:
             if key == 'microcap-temperature':
                 rows = MicrocapRepository(session).history(today)
-                return (rows[-1].trade_date, float(rows[-1].score * 100)) if rows else None
-            model = MarketSentiment if key == 'market-sentiment' else MarketCrowding
-            stmt = select(model.trade_date, model.ratio).where(model.trade_date <= today)
-            if key == 'market-crowding':
+                return [(r.trade_date, float(r.score * 100)) for r in reversed(rows[-limit:])]
+            heat = key == 'market-sentiment'
+            model = MarketSentiment if heat else MarketCrowding
+            stmt = select(model).where(model.trade_date <= today)
+            if not heat:
                 stmt = stmt.where(model.top_pct == Decimal('0.05'))
-            point = session.execute(stmt.order_by(model.trade_date.desc()).limit(1)).first()
-            return (point[0], float(point[1] * 100)) if point else None
+            provenance = (
+                history_provenance(request, 'heat' if heat else 'crowding')
+                if request is not None
+                else None
+            )
+            points = []
+            method = None
+            for row in session.scalars(stmt.order_by(model.trade_date.desc()).limit(limit)):
+                if provenance:
+                    current = provenance(row)
+                    if method is not None and current != method:
+                        break
+                    method = current
+                points.append((row.trade_date, float(row.ratio * 100)))
+            return points
     if key == 'red-bond-spread':
         with state.red_bond_spread.db() as db:
-            point = db.execute(
+            rows = db.execute(
                 'SELECT trade_date, dividend_yield,bond_yield FROM observations '
-                'WHERE trade_date<=? ORDER BY trade_date DESC LIMIT 1',
-                (str(today),),
-            ).fetchone()
-            return (point[0], float(Decimal(point[1]) - Decimal(point[2]))) if point else None
+                'WHERE trade_date<=? ORDER BY trade_date DESC LIMIT ?',
+                (str(today), limit),
+            )
+            return [(day, float(Decimal(dividend) - Decimal(bond))) for day, dividend, bond in rows]
     if key == 'margin-guarantee':
         with state.margin_guarantee.db() as db:
-            point = db.execute(
+            return db.execute(
                 'SELECT trade_date, ratio FROM points WHERE trade_date<=? '
-                'ORDER BY trade_date DESC LIMIT 1',
-                (str(today),),
-            ).fetchone()
-            return (point[0], point[1]) if point else None
-    return latest_ratio(state.growth_dividend, key)
+                'ORDER BY trade_date DESC LIMIT ?',
+                (str(today), limit),
+            ).fetchall()
+    return ratio_points(state.growth_dividend, key, limit, consistent=request is not None)
 
 
-def latest_ratio(service, key):
+def ratio_points(service, key, limit, *, consistent):
     from app.services.growth_dividend import close_cutoff, now
     from app.services.growth_dividend_import import SOURCES
     from app.services.growth_dividend_source import INDEXES
@@ -84,10 +104,44 @@ def latest_ratio(service, key):
             'WHERE a.code=? AND a.trade_date BETWEEN ? AND ? ORDER BY a.trade_date DESC',
             ('000922', index.code, str(index.first_date), str(close_cutoff(now()))),
         )
+        points = []
+        method = None
         for day, price, base, source, other in rows:
             if source in SOURCES and other in SOURCES and base:
-                return day, round(price / base, 8)
-    return None
+                if consistent and method and method != (source, other):
+                    break
+                method = (source, other)
+                points.append((day, round(price / base, 8)))
+                if len(points) == limit:
+                    break
+    return points
+
+
+def research_readings(request, keys, limit):
+    """Only the requested metrics. Missing, unreadable and valid zero are distinct."""
+    today = china_today()
+    result = {}
+    for key in keys:
+        try:
+            points = recent_observations(request.app.state, key, today, limit, request)
+            series = [
+                dict(day=str(day), value=value)
+                for day, value in reversed(points)
+                if math.isfinite(value)
+            ]
+            if series:
+                result[key] = {**series[-1], 'history': series}
+        except (
+            CacheUnavailable,
+            SQLAlchemyError,
+            sqlite3.Error,
+            ValueError,
+            OSError,
+            ArithmeticError,
+        ):
+            result[key] = {'unavailable': True}
+            LOG.warning('Research series unavailable metric=%s', key)
+    return result
 
 
 def readings(state, keys):

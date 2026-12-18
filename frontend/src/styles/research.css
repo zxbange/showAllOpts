@@ -122,3 +122,102 @@
   width: 6em;
   margin-left: 6px;
 }
+
+.rs-spark {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 10px 0;
+}
+.rs-delta {
+  display: block;
+  padding-top: 3px;
+  color: var(--ink);
+}
+.rs-preferences {
+  font-size: 14px;
+  color: var(--muted);
+}
+.rs-preferences summary {
+  cursor: pointer;
+  color: var(--jade);
+  font-weight: bold;
+}
+.rs-preferences label {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 16px;
+  min-height: 44px;
+}
+.rs-grid > a:hover {
+  border-color: var(--jade);
+}
+.rs-scroll :is(td, th):not(:first-child) {
+  text-align: right;
+}
+.rs-scroll tr:hover {
+  background: #f7faf9;
+}
+.rs-scroll th {
+  z-index: 1;
+}
+.rs-scroll tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  box-shadow: 1px 0 var(--border);
+}
+.rs-scroll th:first-child {
+  z-index: 2;
+}
+@media (max-width: 600px) {
+  .research-tools {
+    gap: 10px;
+  }
+  .research-tools section {
+    padding: 12px;
+  }
+  .rs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .rs-grid > a {
+    padding: 12px;
+  }
+  .rs-grid strong {
+    font-size: clamp(18px, 5vw, 24px);
+    overflow-wrap: anywhere;
+  }
+  .rs-grid small {
+    font-size: 12px;
+  }
+  .rs-head {
+    gap: 8px;
+  }
+  .research-tools nav {
+    gap: 6px;
+  }
+  .research-tools nav a {
+    padding: 12px 9px;
+  }
+  .research-tools :is(button, select) {
+    min-height: 44px;
+  }
+}
+.rs-head input[type='search'] {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  border: 1px solid var(--border);
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+.rs-scroll td:has(.study-link) {
+  background: var(--panel);
+}
+.rs-scroll th {
+  z-index: 2;
+}
+.rs-scroll th:first-child {
+  z-index: 3;
+}

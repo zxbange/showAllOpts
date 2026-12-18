@@ -1,7 +1,9 @@
 import { ScrollableTableRegion } from '../components/ScrollableTableRegion'
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { useSearchParams } from 'react-router-dom'
-import { useCallback, useState } from 'react'
+import { StockLink, ChangesLink } from '../components/StockLinks'
+import { useVisitFilter } from '../hooks/visit'
+import { useCallback } from 'react'
 import { Coins, Layers3, Search, SlidersHorizontal } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { getDividendOverview } from '../api/client'
@@ -21,7 +23,7 @@ export function DividendPage() {
   const admin = useAuth().session?.user?.role === 'admin'
   const [params] = useSearchParams()
   const method = params.get('method') === 'bank' ? 'bank' : 'value'
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useVisitFilter('dividend')
   const loader = useCallback((signal: AbortSignal) => getDividendOverview(signal), [])
   const { data, error, loading, reload } = useResource(loader, 'dividend-selection')
   const legacy = dividendHistoryIsLegacy(data)
@@ -42,6 +44,7 @@ export function DividendPage() {
           <p>静态股息率 &gt; 3% · 0 &lt; PE &lt; 12 · 非银行前 50 只，银行前 20 只</p>
         </div>
         <div className="heading-actions">
+          <ChangesLink group={method} />
           <DisplayRefreshButton ariaLabel="刷新高股息选股" onClick={reload} loading={loading} />
         </div>
       </PageHeader>
@@ -138,7 +141,9 @@ export function DividendPage() {
                               {s.rank}
                             </b>
                             <span>
-                              <strong>{s.name}</strong>
+                              <strong>
+                                <StockLink code={s.code}>{s.name}</StockLink>
+                              </strong>
                               <small>{s.code}</small>
                             </span>
                           </div>

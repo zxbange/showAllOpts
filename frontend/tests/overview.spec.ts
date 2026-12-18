@@ -83,10 +83,12 @@ test('all module routes remain reachable from navigation', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(path + '$'))
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
       (
-        { 动量观察: '行业动量', 微盘观察: '微盘温度计', 业绩选股: '奶牛股' } as Record<
-          string,
-          string
-        >
+        {
+          动量观察: '行业动量',
+          市场情绪: 'ETF 份额与市值',
+          微盘观察: '微盘温度计',
+          业绩选股: '奶牛股',
+        } as Record<string, string>
       )[name] ?? name,
       { timeout: 15000 },
     )

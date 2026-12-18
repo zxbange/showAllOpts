@@ -13,7 +13,8 @@ test('three performance modules preserve URLs, stable layout, contrast and hit t
   const nav = page.getByRole('navigation', { name: '业绩选股模块切换' })
   const names = ['奶牛股', '高股息低估值（非银行业）', '高股息低估值（银行业）']
   await expect(nav.getByRole('link')).toHaveCount(3)
-  expect(await nav.getByRole('link').allTextContents()).toEqual(names)
+  expect(await nav.getByRole('link').allTextContents()).toEqual(['奶牛股', '非银行', '银行'])
+  for (const name of names) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
   await expect(
     nav.getByRole('link', { name: '高股息低估值（非银行业）', exact: true }),
   ).toHaveAttribute('aria-current', 'page')

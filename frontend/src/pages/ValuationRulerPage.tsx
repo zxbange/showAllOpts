@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { HistoryRangeSwitch } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton, PageActionButton } from '../components/PageActionButton'
 import { PageHeaderActions } from '../components/PageHeaderActions'
@@ -42,8 +43,14 @@ export function ValuationRulerPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [days, setDays] = useState(0)
-  const [indexCode, setIndexCode] = useState('000300.XSHG')
-  const [basis, setBasis] = useState<'ttm' | 'lyr'>('ttm')
+  const [params, setParams] = useSearchParams()
+  const indexCode =
+    ['000300.XSHG', '000016.XSHG', '000852.XSHG'].find((v) => v === params.get('index')) ??
+    '000300.XSHG'
+  const basis = params.get('basis') === 'lyr' ? 'lyr' : 'ttm'
+  const setIndexCode = (index: string) => setParams({ index, basis }, { replace: true })
+  const setBasis = (value: 'lyr' | 'ttm') =>
+    setParams({ index: indexCode, basis: value }, { replace: true })
   const queryKey = indexCode + ':' + basis
   const data = result?.key === queryKey ? result.data : null
   const [revision, setRevision] = useState(0)

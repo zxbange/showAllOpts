@@ -170,7 +170,10 @@ export function CCICoalPage() {
               <strong>
                 {price(latest?.price)} <small>元/吨</small>
               </strong>
-              <small>来源涨跌：{price(latest?.change)}</small>
+              <small>
+                来源涨跌：{latest?.change != null && latest.change > 0 ? '+' : ''}
+                {price(latest?.change)} 元/吨
+              </small>
             </div>
           )
         })}

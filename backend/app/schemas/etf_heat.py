@@ -1,6 +1,8 @@
 from datetime import date, datetime
 from typing import Any
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
+
+from app.core.etf_catalog import ETF_GROUPS
 
 
 class HeatPoint(BaseModel):
@@ -35,3 +37,11 @@ class HeatHistory(BaseModel):
     end_date: date
     fund: dict[str, Any] | None
     points: list[HeatPoint]
+
+    @computed_field
+    @property
+    def share_group(self) -> str | None:
+        for group, funds in ETF_GROUPS.items():
+            if any(code == self.code for code, _ in funds):
+                return group
+        return None

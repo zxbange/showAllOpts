@@ -7,12 +7,22 @@ import { useAuth } from './AccountAccess'
 
 type Preferences = {
   pins: string[]
+  onlyPinned: boolean
+  rankings: boolean
   brief: boolean
   compact: boolean
   mask: boolean
   recent: boolean
 }
-const defaults: Preferences = { pins: [], brief: false, compact: false, mask: false, recent: true }
+const defaults: Preferences = {
+  pins: [],
+  onlyPinned: false,
+  rankings: true,
+  brief: false,
+  compact: false,
+  mask: false,
+  recent: true,
+}
 const routes = [...destinations, ...navigationModules]
 const names = new Map(routes.map((r) => [r.path, r.name]))
 export function parseDesk(value: string | null): Preferences {
@@ -23,6 +33,8 @@ export function parseDesk(value: string | null): Preferences {
       : []
     return {
       pins: [...new Set<string>(pins)],
+      onlyPinned: v.onlyPinned === true,
+      rankings: v.rankings !== false,
       brief: v.brief === true,
       compact: v.compact === true,
       mask: v.mask === true,

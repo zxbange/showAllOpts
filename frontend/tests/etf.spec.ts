@@ -1,6 +1,29 @@
 import { expect, test } from './fixtures'
 import { etfGroups } from '../src/lib/etf'
 
+test('share comparison is reproducible from the URL and clears on group changes', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/etf-shares/history?*', (route) =>
+    route.fulfill({
+      json: fixture(new URL(route.request().url()).searchParams.get('group') ?? 'hs300'),
+    }),
+  )
+  await page.goto('/etf-shares?days=90')
+  await page.getByRole('button', { name: '查看沪深300ETF华泰柏瑞曲线' }).click()
+  const select = page.getByRole('combobox', { name: '同组对比' })
+  await select.selectOption({ label: '沪深300ETF易方达' })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /华泰柏瑞 与 沪深300ETF易方达/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: '近3月', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByLabel('跟踪指数').selectOption('zz500')
+  await expect(page).toHaveURL(/group=zz500/)
+  expect(new URL(page.url()).searchParams.has('compare')).toBe(false)
+  expect(new URL(page.url()).searchParams.has('fund')).toBe(false)
+})
 const names = [
   '沪深300ETF华泰柏瑞',
   '沪深300ETF易方达',

@@ -99,6 +99,9 @@ export function MomentumPage() {
                 <div className="panel-title">
                   <span className="status-dot" />
                   <h2>市场热力全景</h2>
+                  <Link className="study-link" to="/research?tab=rotation&module=industry-momentum">
+                    查看轮动排名 →
+                  </Link>
                   <span className="subtle-count">
                     {visible.length} / {industries.length}
                   </span>

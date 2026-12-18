@@ -58,6 +58,37 @@ def versions(db, target, group, rule, day=None):
     return dates, [(key, json.loads(data)) for key, data in rows]
 
 
+def stock_selection(db, target, group, rule, code):
+    """Find one stock in the last two same-rule snapshots without returning the full list."""
+    result = compare_selection(db, target, group, rule)
+    number, _, market = code.partition('.')
+
+    def matches(row):
+        symbol, _, suffix = row['code'].partition('.')
+        exchange = suffix or {'SH': 'XSHG', 'SZ': 'XSHE', 'BJ': 'XBSE'}.get(row.get('exchange'))
+        return symbol == number and (not market or market == exchange)
+
+    current = next((r for r in result['items'] if matches(r)), None)
+    exited = next((r for r in result['exited'] if matches(r)), None)
+    previous = current.get('previous') if current else exited
+    return {
+        'group': group,
+        'day': result['day'],
+        'previous_day': result['previous_day'],
+        'state': current['state']
+        if current
+        else 'exited'
+        if exited
+        else 'absent'
+        if result['day']
+        else 'unknown',
+        'rank': current['rank'] if current else None,
+        'previous_rank': previous['rank'] if previous else None,
+        'yield_pct': current['yield_pct'] if current else None,
+        'pe': current['pe'] if current else None,
+    }
+
+
 def compare_selection(db, target, group, rule, day=None):
     dates, pairs = versions(db, target, group, rule, day)
     before = {r['code']: r for r in pairs[1][1]} if len(pairs) > 1 else {}

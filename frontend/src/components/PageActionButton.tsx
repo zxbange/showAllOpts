@@ -29,7 +29,13 @@ export function PageActionButton({
       type="button"
       className={`button button-${tone}${iconButton ? ' icon-button' : ''}`}
       aria-label={ariaLabel}
-      title={iconButton && icon === RefreshCw ? '重新读取已发布的数据，不发起采集' : ariaLabel}
+      title={
+        children === '更新数据'
+          ? '发起数据采集，完成后重新读取'
+          : iconButton && icon === RefreshCw
+            ? '重新读取已发布的数据，不发起采集'
+            : ariaLabel
+      }
       disabled={disabled}
       onClick={onClick}
     >

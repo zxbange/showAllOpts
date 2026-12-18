@@ -42,6 +42,7 @@ export function MarginPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
+  const [expanded, setExpanded] = useState(false)
   const [chartDays, setChartDays] = useState(0)
   const [chartReset, setChartReset] = useState(0)
   const reload = useCallback(() => setRevision((value) => value + 1), [])
@@ -135,7 +136,11 @@ export function MarginPage() {
         </div>
       </PageHeader>
 
-      <div className="stats-grid margin-stats" aria-busy={loading}>
+      <div
+        id="margin-stats"
+        className={'stats-grid margin-stats' + (expanded ? ' expanded' : '')}
+        aria-busy={loading}
+      >
         <StatCard
           label="最新平均维持担保比例"
           value={percent(latest?.ratio)}
@@ -190,6 +195,14 @@ export function MarginPage() {
         />
       </div>
 
+      <button
+        className="button margin-expand"
+        aria-expanded={expanded}
+        aria-controls="margin-stats"
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? '收起历史统计' : '展开历史分位与区间高低'}
+      </button>
       <section className="panel trend-panel margin-trend" aria-busy={loading}>
         <TrendPanelHeading
           title="两融担保比例走势 · 近六年"

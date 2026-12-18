@@ -67,6 +67,11 @@ test('private configuration, baseline, grouped positions and daily history survi
   await expect(page.getByRole('heading', { name: '趋势策略' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '价值策略' })).toBeVisible()
   await expect(page.getByRole('cell', { name: '000001', exact: true })).toHaveCount(2)
+  await page.getByRole('button', { name: '隐藏持仓' }).click()
+  await expect(page.locator('main')).not.toContainText(/模拟银行|趋势策略|000001/)
+  await expect(page.locator('main [aria-label*="模拟银行"]')).toHaveCount(0)
+  await page.getByRole('button', { name: '显示持仓' }).click()
+  await expect(page.getByRole('cell', { name: '000001', exact: true })).toHaveCount(2)
   events = [
     {
       id: 1,

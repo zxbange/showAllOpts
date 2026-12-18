@@ -25,8 +25,8 @@ type Platform = 'weibo' | 'xueqiu'
 type View = 'feed' | 'authors' | 'cubes' | 'settings'
 const views = [
   { id: 'feed', label: '最新动态', icon: MessageSquare },
-  { id: 'authors', label: '监控博主', icon: Users },
   { id: 'cubes', label: '组合调仓', icon: Layers3 },
+  { id: 'authors', label: '监控博主', icon: Users },
   { id: 'settings', label: '平台登录', icon: Settings2 },
 ] as const
 type Author = {

@@ -1,4 +1,5 @@
-import { useCallback, useContext, useState } from 'react'
+import { StockLink } from '../components/StockLinks'
+import { lazy, Suspense, useCallback, useContext, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api/research'
 import { CalendarNotice } from '../components/CalendarNotice'
@@ -9,24 +10,25 @@ import { individualModules } from '../lib/modules'
 import { collectionHistoryText } from '../lib/collectionHistory'
 import '../styles/research.css'
 
-const metrics: Record<string, [string, string]> = {
-  'market-sentiment': ['市场热度', '%'],
-  'market-crowding': ['抱团拥挤度', '%'],
-  'microcap-temperature': ['微盘温度', '分'],
-  'margin-guarantee': ['两融担保比例', '%'],
-  'red-bond-spread': ['红利股债利差', '个百分点'],
-  'growth-dividend': ['创红比', ''],
-  'star-dividend': ['科创红利比', ''],
-}
-const groups: Record<string, string> = {
-  value: '高股息 · 非银行',
-  bank: '高股息 · 银行',
-  '3': '奶牛股 · 3 年',
-  '5': '奶牛股 · 5 年',
-  '10': '奶牛股 · 10 年',
-}
+import { useDesk } from '../components/Desk'
+import { useVisitFilter } from '../hooks/visit'
+import {
+  metrics,
+  groups,
+  align,
+  metricKeys,
+  metricModule,
+  comparisonKeys,
+  pathFor,
+  orderedMetrics,
+  delta,
+  type Point,
+  type Reading,
+} from '../lib/researchViews'
+const ComparisonChart = lazy(() => import('../components/ComparisonChart'))
 const pages: Record<string, string> = {
   summary: '市场概览',
+  compare: '指标对比',
   rotation: '动量轮动',
   selection: '名单变化',
   audit: '数据健康',
@@ -55,53 +57,215 @@ function useReport<T>(path: string, key?: string | readonly string[]) {
   }
 }
 
-function Summary() {
+export function Summary({ brief = false }: { brief?: boolean }) {
+  const { prefs, save } = useDesk()
   const { data, feedback, loading, error } = useReport<
-    Record<string, { day: string; value: number }>
+    Record<string, Reading | { unavailable: true }>
   >('summary', summaryKeys)
+  const order = orderedMetrics(prefs.pins, prefs.onlyPinned)
+  const showRanks = !brief && prefs.rankings
+  const keys = brief ? order.slice(0, 3) : order
   return (
-    <>
+    <div className="research-tools">
       <div className="rs-head">
-        <h2>市场指标</h2>
+        <h2>{brief ? '每日研究摘要' : '市场指标'}</h2>
         {feedback}
-        <button
-          className="button button-primary"
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent('data-cache-updated', {
-                detail: [...summaryKeys, 'industry-momentum', 'etf-momentum'],
-              }),
-            )
-          }
-        >
-          刷新整个概览
-        </button>
-      </div>
-      <div className="rs-grid">
-        {Object.entries(metrics).map(([key, [name, unit]]) => {
-          const item = data?.[key]
-          return (
-            <Link
-              key={key}
-              to={'/' + (key === 'star-dividend' ? 'growth-dividend?metric=star' : key)}
+        {brief ? (
+          <Link to="/research">查看全部 →</Link>
+        ) : (
+          <>
+            <button
+              className="button button-primary"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent('data-cache-updated', {
+                    detail: [...summaryKeys, 'industry-momentum', 'etf-momentum'],
+                  }),
+                )
+              }
             >
+              刷新整个概览
+            </button>
+            <Link to="/research?tab=compare">对比指标 →</Link>
+          </>
+        )}
+      </div>
+      {!brief && (
+        <details className="rs-preferences">
+          <summary>调整看板</summary>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.onlyPinned}
+              onChange={(e) => save({ onlyPinned: e.target.checked })}
+            />{' '}
+            只展示已收藏指标
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={prefs.rankings}
+              onChange={(e) => save({ rankings: e.target.checked })}
+            />{' '}
+            显示动量前十
+          </label>
+          <p>用搜索中的星标选择指标。展示顺序与首页常用顺序一致，未收藏指标时展示全部。</p>
+        </details>
+      )}
+      <div className="rs-grid">
+        {keys.map((key) => {
+          const [name, unit] = metrics[key]
+          const reading = data?.[key]
+          const item = reading && 'value' in reading ? reading : null
+          const points = item?.history ?? []
+          const values = points.map((row) => row.value)
+          const min = Math.min(...values)
+          const span = Math.max(...values) - min
+          return (
+            <Link key={key} to={pathFor(key)}>
               <span>{name}</span>
               <strong>
                 {item ? item.value.toFixed(unit === '%' ? 2 : 4) : '—'}{' '}
                 <small>{item ? unit : ''}</small>
               </strong>
+              {values.length > 1 && (
+                <svg
+                  className="rs-spark"
+                  viewBox="0 0 160 28"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label={name + '最近' + points.length + '次同口径记录趋势'}
+                >
+                  <polyline
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    vectorEffect="non-scaling-stroke"
+                    points={values
+                      .map((v, i) =>
+                        [
+                          (i * 160) / (values.length - 1),
+                          span ? 26 - ((v - min) * 24) / span : 14,
+                        ].join(','),
+                      )
+                      .join(' ')}
+                  />
+                </svg>
+              )}
               <small>
-                {item?.day ?? (loading ? '读取中' : error ? '读取失败' : '暂无可确认数据')}
+                {item?.day ??
+                  (loading
+                    ? '读取中'
+                    : error || reading
+                      ? '读取失败，请重新读取'
+                      : '暂无可确认数据')}
               </small>
+              {item && <small className="rs-delta">{delta(item, unit)}</small>}
             </Link>
           )
         })}
       </div>
+      {showRanks && (
+        <div className="rs-pair">
+          <Rotation compact initial="industry-momentum" />
+          <Rotation compact initial="etf-momentum" />
+        </div>
+      )}
+    </div>
+  )
+}
+function Compare() {
+  const [params, set] = useSearchParams()
+  const [left, right] = comparisonKeys(params)
+  const a = useReport<Point[]>('history?metric=' + left, metricModule(left))
+  const b = useReport<Point[]>('history?metric=' + right, metricModule(right))
+  const rows = align(a.data ?? [], b.data ?? [])
+  const matched = rows.filter((r) => r.left != null && r.right != null)
+  const heading = (key: string) =>
+    metrics[key][0] + (metrics[key][1] ? '（' + metrics[key][1] + '）' : '')
+  const headings = [heading(left), heading(right)]
+  function download() {
+    const text = [['日期', ...headings], ...rows.map((r) => [r.day, r.left, r.right])]
+      .map((r) => r.join(','))
+      .join('\r\n')
+    const link = document.createElement('a')
+    link.download = '指标对照.csv'
+    link.href = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }))
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  return (
+    <section>
+      <h2>同日指标对照</h2>
+      <p>各取最近 120 条同口径记录，按日期对齐。缺失日期不补值，两条线分别读左右轴。</p>
       <div className="rs-pair">
-        <Rotation compact initial="industry-momentum" />
-        <Rotation compact initial="etf-momentum" />
+        {[left, right].map((key, i) => (
+          <div className="rs-head" key={i}>
+            <label>
+              {i ? '右轴' : '左轴'}{' '}
+              <select
+                aria-label={i ? '右轴指标' : '左轴指标'}
+                value={key}
+                onChange={(e) =>
+                  set({ tab: 'compare', left, right, [i ? 'right' : 'left']: e.target.value })
+                }
+              >
+                {metricKeys.map((k) => (
+                  <option key={k} disabled={k === (i ? left : right)} value={k}>
+                    {heading(k)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Link to={pathFor(key)}>详情</Link>
+            {i ? b.feedback : a.feedback}
+          </div>
+        ))}
       </div>
-    </>
+      {!a.loading && !b.loading && !a.error && !b.error && (
+        <p role="status">
+          {matched.length
+            ? '同日有效记录 ' + matched.length + ' 条 · 最近共同日期 ' + matched.at(-1)!.day
+            : '没有共同日期，无法进行同日比较。'}
+        </p>
+      )}
+      {a.data && b.data && rows.length > 0 && (
+        <>
+          <Suspense fallback={<div className="skeleton chart-skeleton" />}>
+            <ComparisonChart rows={rows} headings={headings} />
+          </Suspense>
+          <div className="rs-head">
+            <h2>对照明细</h2>
+            <button className="button" onClick={download}>
+              导出 CSV
+            </button>
+          </div>
+          <div className="rs-scroll" role="region" aria-label="指标对照记录" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>{headings[0]}</th>
+                  <th>{headings[1]}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows
+                  .slice()
+                  .reverse()
+                  .map((row) => (
+                    <tr key={row.day}>
+                      <td>{row.day}</td>
+                      <td>{row.left?.toFixed(4) ?? '—'}</td>
+                      <td>{row.right?.toFixed(4) ?? '—'}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 type RotationItem = {
@@ -129,12 +293,22 @@ function Rotation({
     'rotation?module=' + key + (compact ? '&compact=true' : ''),
     key,
   )
+  const [search, setSearch] = useVisitFilter('rank-' + key)
+  const [rawPage, choosePage] = useVisitFilter('rank-page-' + key, '1')
+  const rows = (data?.items ?? []).filter(
+    (r) => compact || (r.name + ' ' + r.code).toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const pageSize = compact ? 10 : 50
+  const pages = Math.ceil(rows.length / pageSize)
+  const page = compact ? 1 : Math.max(1, Math.min(Number(rawPage), pages))
   const lags = compact ? [1, 5] : [1, 5, 10, 20]
   return (
     <section>
       <div className="rs-head">
         {compact ? (
-          <h2>{moduleName(key)}前十</h2>
+          <h2>
+            <Link to={'/research?tab=rotation&module=' + key}>{moduleName(key)}前十 →</Link>
+          </h2>
         ) : (
           <select
             aria-label="轮动分类"
@@ -144,6 +318,18 @@ function Rotation({
             <option value="industry-momentum">申万二级行业</option>
             <option value="etf-momentum">ETF / LOF</option>
           </select>
+        )}
+        {!compact && (
+          <input
+            type="search"
+            value={search}
+            aria-label="筛选轮动榜"
+            placeholder="名称或代码"
+            onChange={(e) => {
+              setSearch(e.target.value)
+              choosePage('1')
+            }}
+          />
         )}
         {feedback}
       </div>
@@ -166,7 +352,7 @@ function Rotation({
             </tr>
           </thead>
           <tbody>
-            {data?.items.slice(0, compact ? 10 : undefined).map((row) => (
+            {rows.slice((page - 1) * pageSize, page * pageSize).map((row) => (
               <tr key={row.code}>
                 <td>{row.rank}</td>
                 <td>
@@ -196,6 +382,30 @@ function Rotation({
           </tbody>
         </table>
       </div>
+      {data && !rows.length && (
+        <p role="status">{search && !compact ? '没有符合筛选条件的记录' : '暂无可排名的记录'}</p>
+      )}
+      {!compact && pages > 1 && (
+        <div className="rs-head">
+          <button
+            className="button"
+            disabled={page === 1}
+            onClick={() => choosePage(String(page - 1))}
+          >
+            上一页
+          </button>
+          <span>
+            {page} / {pages} 页 · {rows.length} 项
+          </span>
+          <button
+            className="button"
+            disabled={page === pages}
+            onClick={() => choosePage(String(page + 1))}
+          >
+            下一页
+          </button>
+        </div>
+      )}
       {!compact && (
         <p>
           按最近 21 个有记录的日期统计，缺值留空。基金以当前候选池回看。连续期数仅统计窗口内记录。
@@ -205,6 +415,7 @@ function Rotation({
   )
 }
 type Member = {
+  exchange?: string
   code: string
   name: string
   rank: number
@@ -227,6 +438,7 @@ function Selections() {
     'selection?group=' + group + (date ? '&day=' + encodeURIComponent(date) : ''),
     ['bank', 'value'].includes(group) ? 'dividend-selection' : ['cash-cow', 'cash-cow-' + group],
   )
+  const [selectionFilter, filter] = useVisitFilter('changes-' + group, 'all')
   const labels: Record<string, string> = { baseline: '基准', retained: '保留', entered: '新进' }
   return (
     <section>
@@ -260,6 +472,15 @@ function Selections() {
             <option key={day}>{day}</option>
           ))}
         </select>
+        <Link
+          to={
+            ['bank', 'value'].includes(group)
+              ? '/dividend-selection?method=' + group
+              : '/cash-cow?years=' + group
+          }
+        >
+          查看最新名单 →
+        </Link>
         {feedback}
       </div>
       {!data && (loading || error) ? null : !data?.day ? (
@@ -272,46 +493,77 @@ function Selections() {
               ? `对比 ${data.previous_day}，新进 ${data.items.filter((x) => x.state === 'entered').length} 只，退出 ${data.exited.length} 只`
               : '首次记录'}
           </p>
+          {data.previous_day && (
+            <div className="tool-row" aria-label="名单变化类型">
+              {[
+                ['all', '全部'],
+                ['entered', '新进'],
+                ['exited', '退出'],
+                ['retained', '保留'],
+              ].map(([id, title]) => (
+                <button aria-pressed={selectionFilter === id} onClick={() => filter(id)} key={id}>
+                  {title}{' '}
+                  {id === 'all'
+                    ? data.items.length + data.exited.length
+                    : id === 'exited'
+                      ? data.exited.length
+                      : data.items.filter((r) => r.state === id).length}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="rs-scroll" tabIndex={0} role="region" aria-label="研究明细，可滚动查看">
             <table>
               <thead>
                 <tr>
-                  <th>状态</th>
                   <th>股票</th>
+                  <th>状态</th>
                   <th>上期排名</th>
                   <th>排名</th>
                   <th>上期股息率 %</th>
-                  <th>股息率 %</th>
+                  <th>{['bank', 'value'].includes(group) ? '归档' : '期间平均'}股息率 %</th>
                   <th>PE</th>
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((r) => (
-                  <tr key={r.code}>
-                    <td>{labels[r.state]}</td>
-                    <td>
-                      {r.name} {r.code}
-                    </td>
-                    <td>{r.previous?.rank ?? '—'}</td>
-                    <td>{r.rank}</td>
-                    <td>{display(r.previous?.yield_pct)}</td>
-                    <td>{display(r.yield_pct)}</td>
-                    <td>{display(r.pe)}</td>
-                  </tr>
-                ))}
-                {data.exited.map((r) => (
-                  <tr key={r.code}>
-                    <td>退出</td>
-                    <td>
-                      {r.name} {r.code}
-                    </td>
-                    <td>{r.rank}</td>
-                    <td>—</td>
-                    <td>{display(r.yield_pct)}</td>
-                    <td>—</td>
-                    <td>—</td>
-                  </tr>
-                ))}
+                {data.items
+                  .filter(
+                    (r) =>
+                      !data.previous_day ||
+                      selectionFilter === 'all' ||
+                      selectionFilter === r.state,
+                  )
+                  .map((r) => (
+                    <tr key={r.code}>
+                      <td>
+                        <StockLink code={r.code} exchange={r.exchange}>
+                          {r.name} {r.code}
+                        </StockLink>
+                      </td>
+                      <td>{labels[r.state]}</td>
+                      <td>{r.previous?.rank ?? '—'}</td>
+                      <td>{r.rank}</td>
+                      <td>{display(r.previous?.yield_pct)}</td>
+                      <td>{display(r.yield_pct)}</td>
+                      <td>{display(r.pe)}</td>
+                    </tr>
+                  ))}
+                {['all', 'exited'].includes(selectionFilter) &&
+                  data.exited.map((r) => (
+                    <tr key={r.code}>
+                      <td>
+                        <StockLink code={r.code} exchange={r.exchange}>
+                          {r.name} {r.code}
+                        </StockLink>
+                      </td>
+                      <td>退出</td>
+                      <td>{r.rank}</td>
+                      <td>—</td>
+                      <td>{display(r.yield_pct)}</td>
+                      <td>—</td>
+                      <td>—</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -539,7 +791,11 @@ function Alerts() {
 export function ResearchPage() {
   const admin = useAuth().session?.user?.role === 'admin'
   const [params] = useSearchParams()
-  const tab = params.get('tab') ?? 'summary'
+  const requested = params.get('tab') ?? 'summary'
+  const tab =
+    Object.hasOwn(pages, requested) && (admin || !['audit', 'alerts'].includes(requested))
+      ? requested
+      : 'summary'
   return (
     <div className="research-tools page-enter">
       <Link to="/">← 返回全部模块</Link>
@@ -557,7 +813,9 @@ export function ResearchPage() {
             </Link>
           ))}
       </nav>
-      {tab === 'rotation' ? (
+      {tab === 'compare' ? (
+        <Compare />
+      ) : tab === 'rotation' ? (
         <Rotation />
       ) : tab === 'selection' ? (
         <Selections />

@@ -6,6 +6,7 @@ type Visit = {
   values: Map<string, string>
   y: number
   href?: string
+  control?: string
   offset?: number
   left?: number
 }
@@ -41,15 +42,21 @@ export function VisitProvider({ children }: { children: ReactNode }) {
       observer?.disconnect()
     }
     function restore() {
-      const el = record.href
-        ? [...document.querySelectorAll<HTMLAnchorElement>('main a[href]')].find(
-            (a) => a.href === record.href,
+      const el = record.control
+        ? [...document.querySelectorAll<HTMLElement>('main [data-visit]')].find(
+            (x) => x.dataset.visit === record.control,
           )
-        : null
-      if (record.href && !el) return
+        : record.href
+          ? [...document.querySelectorAll<HTMLAnchorElement>('main a[href]')].find(
+              (a) => a.href === record.href,
+            )
+          : null
+      if ((record.href || record.control) && !el) return
+      const details = el?.closest('details')
+      if (details) details.open = true
       if (!el && document.documentElement.scrollHeight < record.y + innerHeight) return
       stop()
-      const box = el?.closest('.rs-scroll')
+      const box = el?.closest('.rs-scroll,.ownership-social-results,.scrollable-table-region')
       if (box) {
         box.scrollTop = record.offset ?? 0
         box.scrollLeft = record.left ?? 0
@@ -57,7 +64,7 @@ export function VisitProvider({ children }: { children: ReactNode }) {
       window.scrollTo(0, record.y)
       el?.focus({ preventScroll: true })
     }
-    if (type === 'POP' && (record.href || record.y)) {
+    if (type === 'POP' && (record.href || record.control || record.y)) {
       observer = new MutationObserver(restore)
       observer.observe(document.body, { childList: true, subtree: true })
       restore()
@@ -65,11 +72,12 @@ export function VisitProvider({ children }: { children: ReactNode }) {
     const timer = setTimeout(stop, 5000)
     function save(e: MouseEvent) {
       if (!(e.target instanceof Element) || e.ctrlKey || e.metaKey || e.shiftKey) return
-      const el = e.target.closest<HTMLAnchorElement>('a[href]')
+      const el = e.target.closest<HTMLElement>('a[href],[data-visit]')
       if (!el) return
-      const box = el.closest('.rs-scroll')
+      const box = el.closest('.rs-scroll,.ownership-social-results,.scrollable-table-region')
       record.y = scrollY
-      record.href = el.closest('main') ? el.href : undefined
+      record.href = el instanceof HTMLAnchorElement && el.closest('main') ? el.href : undefined
+      record.control = el.dataset.visit
       record.offset = box?.scrollTop
       record.left = box?.scrollLeft
     }

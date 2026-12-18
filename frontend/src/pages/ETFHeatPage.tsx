@@ -97,6 +97,9 @@ export function ETFHeatPage() {
             <div className="panel-heading">
               <div>
                 <h2>ETF 热力全景</h2>
+                <Link className="study-link" to="/research?tab=rotation&module=etf-momentum">
+                  查看轮动排名 →
+                </Link>
                 <p>按热度降序，点击基金查看历史。</p>
               </div>
               <label className="search-box">
@@ -212,6 +215,21 @@ export function ETFHeatDetailPage() {
           <span className="page-code">{code}</span>
           <h1>{data?.name ?? 'ETF动量走势'}</h1>
           <p>查看基金热度与收盘价的历史变化。</p>
+          {data?.share_group && data.code === code && (
+            <Link
+              className="study-link"
+              to={
+                '/etf-shares?group=' +
+                encodeURIComponent(data.share_group) +
+                '&fund=' +
+                encodeURIComponent(code) +
+                '&days=' +
+                days
+              }
+            >
+              查看该基金份额 →
+            </Link>
+          )}
         </div>
         <DisplayRefreshButton ariaLabel="刷新ETF趋势" onClick={reload} animate={false} />
       </PageHeader>

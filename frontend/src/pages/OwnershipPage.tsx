@@ -1,7 +1,9 @@
+import { StockSelections } from '../components/StockSelections'
+import { useVisitFilter, ReturnLink } from '../hooks/visit'
 import { ModuleSwitch } from '../components/ModuleSwitch'
 import { PageHeader } from '../components/PageHeader'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useLocation } from 'react-router-dom'
 import { Search, Users, RefreshCw } from 'lucide-react'
 import { getOwnership, searchOwnership, getSocialEntries } from '../api/client'
 import { useResource } from '../hooks/useResource'
@@ -170,9 +172,10 @@ function SocialView({
   onSelect: (code: string) => void
   onDataTime: (value: string | null) => void
 }) {
-  const [period, setPeriod] = useState('')
-  const [mode, setMode] = useState<SocialMode>('first')
-  const [query, setQuery] = useState('')
+  const [period, setPeriod] = useVisitFilter('report')
+  const [rawMode, setMode] = useVisitFilter('report-mode', 'first')
+  const mode: SocialMode = Object.hasOwn(socialModes, rawMode) ? (rawMode as SocialMode) : 'first'
+  const [query, setQuery] = useVisitFilter('report-filter')
   // Keep only report metadata while loading; never reuse another mode's result rows.
   const [reportOptions, setReportOptions] = useState({ period: '', periods: [] as string[] })
   const resultsRef = useRef<HTMLDivElement>(null)
@@ -333,7 +336,11 @@ function SocialView({
                   items.map((r) => (
                     <tr key={r.code}>
                       <td>
-                        <button className="ownership-stock-link" onClick={() => onSelect(r.code)}>
+                        <button
+                          data-visit={r.code}
+                          className="ownership-stock-link"
+                          onClick={() => onSelect(r.code)}
+                        >
                           {r.name}
                         </button>
                         <small>
@@ -396,6 +403,16 @@ function SocialView({
 
 export function OwnershipPage() {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const origin = typeof location.state?.from === 'string' ? location.state.from.split('?')[0] : ''
+  const source = (
+    {
+      '/cash-cow': '奶牛股',
+      '/dividend-selection': '高股息选股',
+      '/research': '研究看板',
+      '/institution-ownership': '社保筛选',
+    } as Record<string, string>
+  )[origin]
   const code = params.get('code') || ''
   const tab = params.get('tab') || 'stock'
   const timeKey = `${tab}:${code}`
@@ -416,9 +433,14 @@ export function OwnershipPage() {
     [term],
   )
   const { data, error, loading, reload } = useResource(loader, 'institution-ownership')
-  const select = (value: string) => setParams({ code: value, tab: 'stock' })
+  const select = (value: string) =>
+    setParams(
+      { code: value, tab: 'stock' },
+      tab === 'social' ? { state: { from: location.pathname + location.search } } : {},
+    )
   return (
     <div className="page-enter ownership-page">
+      {source && <ReturnLink fallback={origin} label={'返回' + source} />}
       <PageHeader
         dataTimeNaiveBeijing
         dataUpdatedAt={dataTime?.key === timeKey ? dataTime.value : null}
@@ -499,7 +521,10 @@ export function OwnershipPage() {
               !data?.stocks.length && <p>暂无匹配股票；尚未采集的股票需先入库并同步。</p>}
           </section>
           {code ? (
-            <StockView key={code} code={code} onDataTime={onDataTime} />
+            <>
+              <StockView key={code} code={code} onDataTime={onDataTime} />
+              <StockSelections code={code} />
+            </>
           ) : (
             <EmptyState title="选择股票查看持仓" description="输入代码或名称，或从社保列表进入。" />
           )}

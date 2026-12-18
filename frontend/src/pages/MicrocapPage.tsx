@@ -1,3 +1,4 @@
+import { SameDay } from '../components/SameDay'
 import { NearViewport } from '../components/ChartFrame'
 import { TrendPanelHeading } from '../components/TrendPanelHeading'
 import { HistoryRangeSwitch, standardHistoryRanges } from '../components/HistoryRangeSwitch'
@@ -36,6 +37,15 @@ export function MicrocapPage() {
           <DisplayRefreshButton ariaLabel="刷新微盘温度数据" onClick={reload} loading={loading} />
         </div>
       </PageHeader>
+      {!loading && !error && data && latest && (
+        <SameDay
+          points={data.points}
+          latest={latest.date}
+          to="/microcap-breadth"
+          label="新高新低"
+          render={(row) => '综合温度 ' + (row.score * 100).toFixed(1) + ' 分'}
+        />
+      )}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -100,41 +110,44 @@ export function MicrocapPage() {
                 <span>80</span>
                 <span>100</span>
               </div>
-              <div className="temperature-factors">
-                {[
-                  {
-                    label: '相对估值分位',
-                    value: latest.relative_pct,
-                    note: '权重 50%',
-                    raw: `市值中位数比 ${latest.relative_ratio.toFixed(3)}`,
-                  },
-                  {
-                    label: '换手拥挤度分位',
-                    value: latest.crowding_pct,
-                    note: '权重 25%',
-                    raw: `换手率比 ${latest.crowding_ratio.toFixed(3)}`,
-                  },
-                  {
-                    label: '成交额拥挤度分位',
-                    value: latest.amount_crowding_pct,
-                    note: '权重 25%',
-                    raw: `成交额占比 ${percent(latest.amount_crowding_ratio)}`,
-                  },
-                  {
-                    label: '市值分位',
-                    value: latest.cap_pct,
-                    note: '独立观察 · 不计入温度',
-                    raw: `微盘市值中位数 ${latest.micro_median.toFixed(2)} 亿元`,
-                  },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <span>{item.label}</span>
-                    <strong>{percent(item.value)}</strong>
-                    <small>{item.note}</small>
-                    <small>{item.raw}</small>
-                  </div>
-                ))}
-              </div>
+              <details className="factor-details">
+                <summary>查看温度分项与原始值</summary>{' '}
+                <div className="temperature-factors">
+                  {[
+                    {
+                      label: '相对估值分位',
+                      value: latest.relative_pct,
+                      note: '权重 50%',
+                      raw: `市值中位数比 ${latest.relative_ratio.toFixed(3)}`,
+                    },
+                    {
+                      label: '换手拥挤度分位',
+                      value: latest.crowding_pct,
+                      note: '权重 25%',
+                      raw: `换手率比 ${latest.crowding_ratio.toFixed(3)}`,
+                    },
+                    {
+                      label: '成交额拥挤度分位',
+                      value: latest.amount_crowding_pct,
+                      note: '权重 25%',
+                      raw: `成交额占比 ${percent(latest.amount_crowding_ratio)}`,
+                    },
+                    {
+                      label: '市值分位',
+                      value: latest.cap_pct,
+                      note: '独立观察 · 不计入温度',
+                      raw: `微盘市值中位数 ${latest.micro_median.toFixed(2)} 亿元`,
+                    },
+                  ].map((item) => (
+                    <div key={item.label}>
+                      <span>{item.label}</span>
+                      <strong>{percent(item.value)}</strong>
+                      <small>{item.note}</small>
+                      <small>{item.raw}</small>
+                    </div>
+                  ))}
+                </div>
+              </details>{' '}
             </section>
           </>
         )

@@ -36,6 +36,7 @@ export interface HeatSnapshot {
   items: HeatItem[]
 }
 export interface HeatHistory {
+  share_group?: string | null
   updated_at?: string | null
   code: string
   name: string

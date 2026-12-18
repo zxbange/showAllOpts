@@ -1,7 +1,7 @@
 import { HistoryRangeSwitch, compactHistoryRanges } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Info } from 'lucide-react'
 import { getETFHistory } from '../api/client'
@@ -19,22 +19,34 @@ export function ETFPage() {
     ? params.get('group')!
     : 'hs300'
   const groupName = etfGroups.find((item) => item.id === group)!.name
-  const [days, setDays] = useState(365)
-  const [mode, setMode] = useState<'shares' | 'marketValue'>('shares')
-  const [selected, setSelected] = useState<string | null>(null)
-  useEffect(() => setSelected(null), [group])
+  const days =
+    compactHistoryRanges.find((r) => String(r.value) === params.get('days'))?.value ?? 365
+  const mode = params.get('mode') === 'marketValue' ? 'marketValue' : 'shares'
+  function update(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(params)
+    for (const [key, v] of Object.entries(changes)) {
+      if (v) next.set(key, v)
+      else next.delete(key)
+    }
+    setParams(next)
+  }
+  const setSelected = (code: string | null) => update({ fund: code, compare: null })
   const loader = useCallback(
     (signal: AbortSignal) => getETFHistory(group, days, signal),
     [group, days],
   )
   const { data, error, loading, reload } = useResource(loader, 'etf-shares')
   const marketValue = mode === 'marketValue'
-  const selectedFund = data?.funds.find((fund) => fund.code === selected)
+  const selectedFund = data?.funds.find((fund) => fund.code === params.get('fund'))
+  const selected = selectedFund?.code ?? null
+  const peer = selected
+    ? data?.funds.find((f) => f.code !== selected && f.code === params.get('compare'))
+    : undefined
   const questionableDays =
     data?.market_values?.filter((point) => point.quality_flags?.length).length ?? 0
   const sharesHaveGaps =
     data &&
-    chartSeries(data, false, selected).series.some((series) =>
+    chartSeries(data, false, selected, peer?.code).series.some((series) =>
       series.values.some((value) => value === null),
     )
   const hasMarketValue =
@@ -44,8 +56,9 @@ export function ETFPage() {
       <PageHeader dataTimeNaiveBeijing dataUpdatedAt={data?.updated_at}>
         <div>
           <h1>
-            市场情绪<span className="heading-tag">{groupName} ETF份额与市值</span>
+            ETF 份额与市值<span className="heading-tag">{groupName}</span>
           </h1>
+          <p>展示跟踪基金的份额和流通市值，无法据此认定具体持有人。</p>
         </div>
         <div className="heading-actions">
           <DisplayRefreshButton ariaLabel="刷新ETF数据" onClick={reload} loading={loading} />
@@ -57,10 +70,7 @@ export function ETFPage() {
           id="etf-group"
           value={group}
           onChange={(event) => {
-            setSelected(null)
-            const next = new URLSearchParams(params)
-            next.set('group', event.target.value)
-            setParams(next)
+            update({ group: event.target.value, fund: null, compare: null })
           }}
         >
           {etfGroups.map((item) => (
@@ -73,14 +83,14 @@ export function ETFPage() {
           <button
             className={!marketValue ? 'active' : ''}
             aria-pressed={!marketValue}
-            onClick={() => setMode('shares')}
+            onClick={() => update({ mode: null })}
           >
             总份额
           </button>
           <button
             className={marketValue ? 'active' : ''}
             aria-pressed={marketValue}
-            onClick={() => setMode('marketValue')}
+            onClick={() => update({ mode: 'marketValue' })}
           >
             流通市值
           </button>
@@ -89,7 +99,7 @@ export function ETFPage() {
           label="ETF历史范围"
           options={compactHistoryRanges}
           value={days}
-          onChange={setDays}
+          onChange={(v) => update({ days: String(v) })}
         />
       </div>
       {loading ? (
@@ -105,6 +115,9 @@ export function ETFPage() {
                 description="请由管理员在本页面配置并触发采集，或切换其他指数。"
               />
             )}
+            {!marketValue && params.get('fund') && !selected && (
+              <p role="status">该分组未收录所选基金，已展示组内全部基金。</p>
+            )}
             {(marketValue || data.end_date) && (
               <section className="panel etf-trend-panel">
                 <div className="panel-heading">
@@ -114,7 +127,7 @@ export function ETFPage() {
                       <h2>
                         {marketValue
                           ? `合计流通市值 · ${groupName}`
-                          : `总份额变化曲线 · ${selectedFund?.name ?? '全部'}`}
+                          : `总份额变化曲线 · ${selectedFund?.name ?? '全部'}${peer ? ' 与 ' + peer.name : ''}`}
                       </h2>
                     </div>
                     <p>
@@ -127,6 +140,24 @@ export function ETFPage() {
                   <span>
                     {marketValue ? '同日份额 × 收盘价后求和；缺数据不估算' : '曲线单位：亿份'}
                   </span>
+                  {!marketValue && selected && data.funds.length > 1 && (
+                    <label>
+                      同组对比{' '}
+                      <select
+                        value={peer?.code ?? ''}
+                        onChange={(e) => update({ compare: e.target.value })}
+                      >
+                        <option value="">不对比</option>
+                        {data.funds
+                          .filter((f) => f.code !== selected)
+                          .map((f) => (
+                            <option key={f.code} value={f.code}>
+                              {f.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   {!marketValue && selected && (
                     <button className="button button-quiet" onClick={() => setSelected(null)}>
                       显示全部 ETF
@@ -143,7 +174,10 @@ export function ETFPage() {
                     title={questionableDays ? '流通市值数据待核验' : '流通市值数据未齐'}
                     description="所选区间尚无全部跟踪 ETF 同日份额与收盘价齐全的记录，不以零或估算值代替。可切换区间或稍后刷新。"
                   />
-                ) : !marketValue && selectedFund && !selectedFund.points.length ? (
+                ) : !marketValue &&
+                  selectedFund &&
+                  !selectedFund.points.length &&
+                  !peer?.points.length ? (
                   <EmptyState
                     title="该ETF在所选区间暂无数据"
                     description="可以切换到全部历史，或查看其他 ETF。"
@@ -153,6 +187,7 @@ export function ETFPage() {
                     data={data}
                     marketValue={marketValue}
                     selected={marketValue ? null : selected}
+                    peer={marketValue ? undefined : peer?.code}
                   />
                 )}
                 <div className="panel-bottom">

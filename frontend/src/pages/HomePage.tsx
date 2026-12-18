@@ -1,4 +1,5 @@
-import { DeskShortcuts } from '../components/Desk'
+import { lazy, Suspense } from 'react'
+import { useDesk, DeskShortcuts } from '../components/Desk'
 import { useVisitFilter } from '../hooks/visit'
 import { ArrowUpRight, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -7,7 +8,9 @@ import { navigationModules as researchModules } from '../lib/modules'
 import '../styles/page-header.css'
 import '../styles/overview.css'
 
+const Summary = lazy(() => import('./ResearchPage').then((m) => ({ default: m.Summary })))
 export function HomePage() {
+  const { prefs } = useDesk()
   const [search, setSearch] = useVisitFilter('directory')
   const [category, setCategory] = useVisitFilter('category', '全部模块')
   const categories = ['全部模块', ...new Set(researchModules.map((module) => module.category))]
@@ -56,6 +59,11 @@ export function HomePage() {
           </div>
         </header>
         <DeskShortcuts />
+        {prefs.brief && !search && (
+          <Suspense fallback={<p role="status">正在加载研究摘要…</p>}>
+            <Summary brief />
+          </Suspense>
+        )}
         <div className="directory-tools">
           <div className="directory-filters" aria-label="模块分类">
             {categories.map((item) => (

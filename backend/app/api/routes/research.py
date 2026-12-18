@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -26,8 +26,8 @@ from app.services.collection_notifications import _database
 from app.services.dividend_public_source import RULE_VERSION as DIVIDEND_RULE
 from app.services.holdings_calendar import CALENDARS, first_uncovered_day, trading_day
 from app.services.momentum import china_today
-from app.services.research_alerts import NAMES, readings, rules, save_rule
-from app.services.research_history import compare_selection, coverage, rotation
+from app.services.research_alerts import NAMES, research_readings, rules, save_rule
+from app.services.research_history import compare_selection, coverage, rotation, stock_selection
 from app.services.system_configuration import database_config
 
 router = APIRouter(prefix='/research', tags=['研究总览'])
@@ -53,6 +53,24 @@ def selection(
             CASH_RULE if cash else DIVIDEND_RULE,
             day.isoformat() if day else None,
         )
+
+
+@router.get('/stocks/{code}')
+def stock_overview(
+    request: Request, code: Annotated[str, Path(pattern=r'^[0-9]{6}(\.(XSHG|XSHE|XBSE))?$')]
+):
+    state = request.app.state
+    target = database_identity(database_config(state.accounts.settings))
+    rows = []
+    for section in ('value', 'bank', '3', '5', '10'):
+        cash = section.isdigit()
+        service = state.cash_cow[int(section)] if cash else state.dividend_collection
+        with service.db() as db:
+            db.execute('BEGIN')
+            rows.append(
+                stock_selection(db, target, section, CASH_RULE if cash else DIVIDEND_RULE, code)
+            )
+    return rows
 
 
 @router.get('/rotation')
@@ -144,7 +162,17 @@ def audit(request: Request, user: Admin, full: bool = False):
 
 @router.get('/summary')
 def summary(request: Request):
-    return readings(request.app.state, [key for key in NAMES if key != 'calendar'])
+    return research_readings(request, [key for key in NAMES if key != 'calendar'], 12)
+
+
+@router.get('/history')
+def metric_history(request: Request, metric: str):
+    if metric not in NAMES or metric == 'calendar':
+        raise HTTPException(422, '不支持该研究指标')
+    data = research_readings(request, [metric], 120).get(metric, {})
+    if data.get('unavailable'):
+        raise HTTPException(503, '指标历史暂时无法读取')
+    return data.get('history', [])
 
 
 class AlertRule(BaseModel):

@@ -1,3 +1,4 @@
+import { SameDay } from '../components/SameDay'
 import { TrendPanelHeading } from '../components/TrendPanelHeading'
 import { HistoryRangeSwitch, standardHistoryRanges } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
@@ -22,13 +23,18 @@ export function CrowdingPage() {
   const loader = useCallback((signal: AbortSignal) => getCrowdingHistory(days, signal), [days])
   const { data, error, loading, reload } = useResource(loader, 'market-crowding')
   const latest = data?.latest
+  const lastTwo = data?.points.slice(-2) ?? []
+  const diff =
+    lastTwo.length === 2 && marketSourceSegments(lastTwo, 'crowding').length === 1
+      ? (lastTwo[1].ratio - lastTwo[0].ratio) * 100
+      : null
   const mixedSources = marketSourceSegments(data?.points ?? [], 'crowding').length > 1
   return (
     <div className="page-enter crowding-page">
       <PageHeader dataTimeNaiveBeijing dataUpdatedAt={latest?.updated_at}>
         <div>
           <h1>
-            市场情绪<span className="heading-tag">抱团拥挤度</span>
+            <span className="section-label">市场情绪</span> 抱团拥挤度
           </h1>
           <p>成交额前 5% 股票占全市场成交额的比例。</p>
         </div>
@@ -36,6 +42,15 @@ export function CrowdingPage() {
           <DisplayRefreshButton ariaLabel="刷新拥挤度数据" onClick={reload} loading={loading} />
         </div>
       </PageHeader>
+      {!loading && !error && data && latest && (
+        <SameDay
+          points={data.points}
+          latest={latest.date}
+          to="/market-sentiment"
+          label="市场热度"
+          render={(row) => '前 5% 成交占比 ' + percent(row.ratio)}
+        />
+      )}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -85,6 +100,17 @@ export function CrowdingPage() {
           <div className="crowding-share panel">
             <div>
               <h2>前 5% 股票，贡献 {percent(latest.ratio)} 的成交额</h2>
+              <p>
+                {diff == null
+                  ? '暂无同口径上一记录'
+                  : '较 ' +
+                    lastTwo[0].date +
+                    ' ' +
+                    (diff > 0 ? '+' : '') +
+                    diff.toFixed(2) +
+                    ' 个百分点'}{' '}
+                · 实线为原值，虚线为 EMA 10
+              </p>
             </div>
             <div
               className="concentration-track"

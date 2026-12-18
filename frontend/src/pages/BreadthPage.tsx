@@ -1,7 +1,9 @@
+import { SameDay } from '../components/SameDay'
 import { TrendPanelHeading } from '../components/TrendPanelHeading'
 import { HistoryRangeSwitch } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
 import { PageHeader } from '../components/PageHeader'
+import { useSearchParams } from 'react-router-dom'
 import { useCallback, useState } from 'react'
 import { Activity, ArrowUpDown, TrendingUp } from 'lucide-react'
 import { getBreadthHistory } from '../api/client'
@@ -18,7 +20,13 @@ const signed = (n: number | null | undefined) =>
 
 export function BreadthPage() {
   const [days, setDays] = useState(180)
-  const [period, setPeriod] = useState(5)
+  const [params, setParams] = useSearchParams()
+  const period = [5, 10, 20, 30].find((v) => String(v) === params.get('period')) ?? 5
+  function setPeriod(value: number) {
+    const next = new URLSearchParams(params)
+    next.set('period', String(value))
+    setParams(next, { replace: true })
+  }
   const [view, setView] = useState<BreadthView>('counts')
   const [strengthView, setStrengthView] = useState<BreadthView>('strength')
   const loader = useCallback((signal: AbortSignal) => getBreadthHistory(days, signal), [days])
@@ -37,6 +45,15 @@ export function BreadthPage() {
           <DisplayRefreshButton ariaLabel="刷新微盘新高新低" onClick={reload} loading={loading} />
         </div>
       </PageHeader>
+      {!loading && !error && data && latest && (
+        <SameDay
+          points={data.points}
+          latest={latest.date}
+          to="/microcap-temperature"
+          label="微盘温度"
+          render={(row) => '加权市场强度 ' + signed(row.strength) + ' 点'}
+        />
+      )}
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -146,6 +163,7 @@ export function BreadthPage() {
             <BreadthChart points={data.points} period={period} view={view} />
             <div className="panel-bottom">
               <span>{data.observed_days} 个已采集交易日 · 拖动滑块缩放</span>
+              <span>上方卡片选择统计周期，缩放只改变显示范围。</span>
               <span>新高与新低可同时成立，不作互斥统计</span>
             </div>
           </section>
@@ -221,13 +239,13 @@ export function BreadthPage() {
                     .slice(-10)
                     .reverse()
                     .map((p) => {
-                      const m = p.periods.find((m) => m.period === period)!
+                      const m = p.periods.find((m) => m.period === period)
                       return (
                         <tr key={p.date}>
                           <td>{p.date}</td>
-                          <td className="breadth-high">{m.high_count}</td>
-                          <td className="breadth-low">{m.low_count}</td>
-                          <td>{signed(m.spread_pp)}</td>
+                          <td className="breadth-high">{m?.high_count ?? '—'}</td>
+                          <td className="breadth-low">{m?.low_count ?? '—'}</td>
+                          <td>{signed(m?.spread_pp)}</td>
                           <td>{p.sample_count}</td>
                         </tr>
                       )

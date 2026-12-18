@@ -1,7 +1,7 @@
 import { formatDataUpdatedAt } from '../lib/dataUpdatedAt'
 import { Children, type ReactNode } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { groupForPath, individualModules } from '../lib/modules'
 import { PageHeaderActionSlot } from './PageHeaderActions'
 import { ModuleSwitch } from './ModuleSwitch'
@@ -20,6 +20,7 @@ export function PageHeader({
   dataTimeNaiveBeijing?: boolean
 }) {
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const group = groupForPath(pathname)
   const showDataTime = Boolean(
     group ||
@@ -89,6 +90,22 @@ export function PageHeader({
               }
             />
           ))}
+        {groupItems && groupItems.length > 4 && (
+          <label className="module-select">
+            全部
+            <select
+              aria-label="全部市场指标"
+              value={pathname}
+              onChange={(e) => navigate(e.target.value)}
+            >
+              {groupItems.map((x) => (
+                <option key={x.id} value={x.href}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <PageHeaderActionSlot />
       </div>
     </header>

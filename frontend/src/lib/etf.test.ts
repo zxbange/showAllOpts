@@ -10,6 +10,20 @@ import {
 } from './etf'
 import type { ETFHistory } from '../types/etf'
 
+it('compares only two exact codes without filling missing dates', () => {
+  const data = {
+    funds: ['A', 'B', 'C'].map((code, i) => ({
+      code,
+      name: code,
+      points: [{ date: '0' + i, shares: '100000000' }],
+    })),
+  } as ETFHistory
+  const result = chartSeries(data, false, 'A', 'C')
+  expect(result.series.map((s) => s.values)).toEqual([
+    [1, null, null],
+    [null, null, 1],
+  ])
+})
 describe('ETF recent share table', () => {
   it('aligns five trading dates across funds, preserving missing sessions and exact share differences', () => {
     const dates = [

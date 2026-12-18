@@ -84,7 +84,11 @@ export function ModuleSwitch<T extends string>({
             <Icon size={16} aria-hidden="true" />
             <span className="module-card-text">
               <strong>
-                {item.name}
+                {item.id === 'dividend-bank'
+                  ? '银行'
+                  : item.id === 'dividend-value'
+                    ? '非银行'
+                    : item.name}
                 {(item.collectionKey || collectionModuleKeys[item.id]) && (
                   <CollectionOutcomeLight
                     moduleKey={item.collectionKey || collectionModuleKeys[item.id]}

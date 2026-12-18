@@ -204,7 +204,7 @@ export function RedBondSpreadPage() {
       <PageHeader dataUpdatedAt={latest?.updated_at}>
         <div>
           <h1>
-            市场情绪 <span className="heading-tag">红利股债利差</span>
+            <span className="section-label">市场情绪</span> 红利股债利差
           </h1>
         </div>
       </PageHeader>
@@ -225,18 +225,6 @@ export function RedBondSpreadPage() {
       )}
       <div className="stats-grid">
         <StatCard
-          label="中证红利股息率"
-          value={percent(latest?.dividend_yield, 2)}
-          note="计算用股本 D/P2"
-          icon={icon}
-        />
-        <StatCard
-          label="10年国债收益率"
-          value={percent(latest?.bond_yield, 4)}
-          note={latest?.trade_date ?? '等待采集'}
-          icon={icon}
-        />
-        <StatCard
           label="红利股债利差"
           value={latest?.spread.toFixed(4) ?? '—'}
           suffix="百分点"
@@ -247,6 +235,18 @@ export function RedBondSpreadPage() {
           }
           icon={icon}
           accent
+        />
+        <StatCard
+          label="中证红利股息率"
+          value={percent(latest?.dividend_yield, 2)}
+          note={'计算用股本 D/P2 · ' + (latest?.trade_date ?? '等待采集')}
+          icon={icon}
+        />
+        <StatCard
+          label="10年国债收益率"
+          value={percent(latest?.bond_yield, 4)}
+          note={latest?.trade_date ?? '等待采集'}
+          icon={icon}
         />
         <StatCard
           label="已采集样本分位"

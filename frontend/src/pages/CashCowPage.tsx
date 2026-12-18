@@ -1,3 +1,5 @@
+import { StockLink, ChangesLink } from '../components/StockLinks'
+import { useVisitFilter } from '../hooks/visit'
 import { ScrollableTableRegion } from '../components/ScrollableTableRegion'
 import { PageActionButton } from '../components/PageActionButton'
 import { useCallback, useEffect, useState } from 'react'
@@ -70,7 +72,7 @@ function CashCowPeriodPage({
   )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useVisitFilter('cash-query')
   const data = loaded?.years === years ? loaded.value : null
 
   const readLatest = useCallback(
@@ -167,6 +169,7 @@ function CashCowPeriodPage({
               ))}
             </select>
           </label>
+          <ChangesLink group={years} />
           <PageHeaderActions>
             <PageActionButton
               icon={running ? Square : RefreshCw}
@@ -334,6 +337,9 @@ function CashCowPeriodPage({
                 </span>
                 <span className="cash-cow-expand">年度明细</span>
               </summary>
+              <StockLink code={item.code} exchange={item.exchange}>
+                查看{item.name}机构持仓与选股记录 →
+              </StockLink>
               <ScrollableTableRegion className="cash-cow-table" label={`${item.name}年度明细`}>
                 <table>
                   <caption>金额单位：亿元；每股分红与收盘价：元</caption>

@@ -1,3 +1,4 @@
+import { SameDay } from '../components/SameDay'
 import { TrendPanelHeading } from '../components/TrendPanelHeading'
 import { HistoryRangeSwitch, compactHistoryRanges } from '../components/HistoryRangeSwitch'
 import { DisplayRefreshButton } from '../components/PageActionButton'
@@ -31,7 +32,7 @@ export function SentimentPage() {
       <PageHeader dataTimeNaiveBeijing dataUpdatedAt={latest?.updated_at}>
         <div>
           <h1>
-            市场情绪 <span className="heading-tag">市场热度</span>
+            <span className="section-label">市场情绪</span> 市场热度
           </h1>
           <p>全市场站上20日均线的股票比例：低于20%为冰点，高于80%为过热。</p>
         </div>
@@ -39,6 +40,15 @@ export function SentimentPage() {
           <DisplayRefreshButton ariaLabel="刷新市场热度数据" onClick={reload} loading={loading} />
         </div>
       </PageHeader>
+      {!loading && !error && data && latest && (
+        <SameDay
+          points={data.points}
+          latest={latest.date}
+          to="/market-crowding"
+          label="拥挤度"
+          render={(row) => '站上 20 日均线 ' + percent(row.ratio)}
+        />
+      )}
       {error ? (
         <ErrorState message={error} retry={reload} />
       ) : (

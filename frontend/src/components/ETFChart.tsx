@@ -29,16 +29,18 @@ export function ETFChart({
   data,
   marketValue,
   selected,
+  peer,
 }: {
   data: ETFHistory
   marketValue: boolean
   selected: string | null
+  peer?: string
 }) {
   const { element, chart } = useEChart()
   useEffect(() => {
     const { dates, series } = marketValue
       ? marketValueSeries(data)
-      : chartSeries(data, false, selected)
+      : chartSeries(data, false, selected, peer)
     chart.current?.setOption(
       {
         animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -95,7 +97,7 @@ export function ETFChart({
             },
           },
         ],
-        series: series.map((item) => ({
+        series: series.map((item, i) => ({
           name: item.name,
           type: 'line',
           data: item.values,
@@ -104,14 +106,14 @@ export function ETFChart({
           // Sparse verified history can contain a single point across a long date axis.
           showSymbol: showETFSymbols(item.values),
           symbolSize: 5,
-          lineStyle: { width: 2.5 },
+          lineStyle: { width: 2.5, type: peer && i === 1 ? 'dashed' : 'solid' },
           itemStyle: { color: item.color },
           emphasis: { focus: 'series' },
         })),
       },
       true,
     )
-  }, [data, marketValue, selected, chart])
+  }, [data, marketValue, selected, peer, chart])
   return (
     <ChartFrame title={marketValue ? 'ETF流通市值' : 'ETF份额'}>
       <div

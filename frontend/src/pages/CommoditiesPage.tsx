@@ -194,13 +194,13 @@ function A00Page() {
     <div className="commodity-page">
       <section className="commodity-summary">
         <div>
-          <small>最近报价 · {latest?.quoteDate ?? '—'}</small>
+          <small>A00 铝均价 · {latest?.quoteDate ?? '—'}</small>
           <strong>
             {latest ? price(latest.mean) : '—'} <small>元/吨</small>
           </strong>
         </div>
         <div>
-          <small>当日涨跌</small>
+          <small>当日涨跌 · 元/吨</small>
           <strong>{latest ? `${latest.change > 0 ? '+' : ''}${latest.change}` : '—'}</strong>
         </div>
         <div>
