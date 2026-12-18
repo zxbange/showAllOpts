@@ -159,6 +159,16 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(self.state['active'], 'active' if active else 'inactive')
         self.assertEqual(self.status(), 'recovered')
 
+    def test_healthy_noop_retries_cleanup_without_restart(self):
+        self.options.non_interactive = True
+        self.options.commit = NEW
+        with patch.object(deploy, 'cumulative_deployment_required', return_value=False), \
+                patch.object(deploy, 'safe_cleanup_releases') as cleanup:
+            deploy.deploy(self.options)
+        cleanup.assert_called_once_with()
+        self.assertEqual(self.state['generation'], 0)
+        self.assertEqual(self.state['head'], OLD)
+
     def test_success_stages_before_stop_and_preserves_old_artifacts(self):
         deploy.deploy(self.options)
         commands = self.calls

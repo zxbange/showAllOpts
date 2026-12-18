@@ -168,3 +168,53 @@ class RetentionTests(unittest.TestCase):
         with patch.object(Path, 'read_text', read), patch.object(d.shutil, 'which', return_value=None):
             d.cleanup_releases()
         self.assertTrue(all(p.exists() for p in self.stages))
+
+    def test_retry_targets_only_denied_pids_and_keeps_both_sources(self):
+        _, read = self.fallback_fixture()
+        other = self.proc/'456'
+        other.mkdir()
+        (other/'fd').mkdir()
+        (other/'stat').write_text('456 (python) ' + ' '.join(['0']*19 + ['2']))
+        (other/'cmdline').write_bytes(b'python')
+        (other/'maps').write_text(str(self.stages[0]/'venv/lib/active.so'))
+        (self.stages[1]/'previous-venv').unlink()
+        original = d.run
+        calls = []
+
+        def run(args, **kwargs):
+            if args[:3] != ['sudo', '-n', 'lsof']:
+                return original(args, **kwargs)
+            self.assertTrue(kwargs['require_clean_stderr'])
+            calls.append(args)
+            if len(calls) == 1:
+                return 'p456\nfcwd\nn/tmp'
+            return 'p123\nfmem\nn'+str(self.stages[1]/'venv/lib/module.so')
+
+        with patch.object(Path, 'read_text', read), patch.object(d.shutil, 'which', return_value='/usr/bin/lsof'), \
+                patch.object(d, 'run', run), self.assertLogs(d.LOG, level='WARNING') as logs:
+            d.cleanup_releases()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1][calls[1].index('-p')+1], '123')
+        self.assertIn('incomplete lsof snapshot', logs.output[0])
+        self.assertEqual([p.exists() for p in self.stages], [True, True, False, True, True, True])
+
+    def test_restricted_helper_never_requests_extra_privileges(self):
+        _, read = self.fallback_fixture()
+        with patch.object(Path, 'read_text', read), patch.object(d, 'RESTRICTED_HELPER', True), \
+                patch.object(d, 'run') as run, self.assertLogs(d.LOG, level='WARNING') as logs:
+            d.cleanup_releases()
+        run.assert_not_called()
+        self.assertIn('restricted helper', logs.output[-1])
+        self.assertTrue(all(p.exists() for p in self.stages))
+
+    def test_lsof_diagnostics_are_classified_without_paths(self):
+        for warning, error, reason in [
+            ('sudo: denied /private', d.InspectionBlocked, 'sudo diagnostic'),
+            ("lsof: WARNING: can't stat() /private", d.DeployError, 'filesystem metadata'),
+            ('lsof: /private', d.DeployError, 'incomplete inspection'),
+        ]:
+            with self.subTest(warning=warning), patch.object(d.subprocess, 'Popen') as popen:
+                popen.return_value.communicate.return_value = ('', warning)
+                with self.assertRaisesRegex(error, reason) as caught:
+                    d.run(['sudo', '-n', 'lsof'], capture=True, require_clean_stderr=True)
+                self.assertNotIn('/private', str(caught.exception))

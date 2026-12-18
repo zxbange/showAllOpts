@@ -33,6 +33,10 @@ class DeployError(RuntimeError):
     pass
 
 
+class InspectionBlocked(DeployError):
+    """A retry cannot safely resolve this inspection failure."""
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description='Update an existing Linux systemd + Nginx deployment.')
     parser.add_argument('--web-root', default='/var/www/showallopts', help='Existing Nginx static root')
@@ -87,6 +91,13 @@ def run(args, *, capture=False, env=None, cwd=None, timeout=900, require_clean_s
                 signal.signal(sig, handler)
         raise
     if require_clean_stderr and stderr.strip():
+        # Never relay stderr: diagnostics can include private paths.
+        if args[:3] == ['sudo', '-n', 'lsof']:
+            if stderr.lstrip().startswith('sudo:'):
+                raise InspectionBlocked('sudo diagnostic during lsof inspection')
+            if "can't stat()" in stderr:
+                raise DeployError('lsof filesystem metadata unavailable')
+            raise DeployError('lsof reported incomplete inspection')
         raise DeployError('Command reported incomplete inspection: '+Path(args[0]).name)
     if process.returncode:
         raise DeployError('Command failed: {} (exit {}).'.format(Path(args[0]).name, process.returncode))
@@ -535,6 +546,85 @@ def restore_frontend(web_root, backup):
         raise DeployError('Initial deployment index was not removed during recovery.')
 
 
+def process_references(records, owner, *, targeted):
+    """Return only a complete snapshot. Never log command lines or file names."""
+    processes = {}
+    restricted = set()
+    protected = set()
+    for process in PROC.iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            if process.stat().st_uid != os.getuid():
+                continue
+            text = (process / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
+            stat_fields = (process / 'stat').read_text().rsplit(')', 1)[1].split()
+            if stat_fields[0] == 'Z':  # zombie: no address space or open files
+                continue
+            if not text.strip():
+                raise DeployError('live process arguments unavailable')
+            start = stat_fields[19]
+            processes[process] = start
+            protected.update(stage for stage in records if str(stage) + '/' in text)
+            try:
+                paths = [process / 'cwd', process / 'exe']
+                paths.extend((process / 'fd').iterdir())
+                for path in paths:
+                    try:
+                        target = owner(Path(os.readlink(path)))
+                        if target is not None:
+                            protected.add(target)
+                    except FileNotFoundError:
+                        pass
+                mappings = (process / 'maps').read_text()
+                protected.update(stage for stage in records if str(stage) + '/' in mappings)
+            except PermissionError:
+                restricted.add(process.name)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    if restricted:
+        if RESTRICTED_HELPER:
+            raise InspectionBlocked('restricted helper does not support lsof')
+        if not shutil.which('lsof'):
+            raise InspectionBlocked('lsof not installed')
+        # Directly inspected processes already have a complete snapshot.
+        # Narrow the second attempt to denied PIDs, avoiding unrelated churn.
+        selection = ['-p', ','.join(sorted(restricted))] if targeted else []
+        output = run(['sudo', '-n', 'lsof', '-nP', '-a', '-u', str(os.getuid()), *selection, '-F', 'pfn'],
+                     capture=True, timeout=60, require_clean_stderr=True)
+        seen = set()
+        named = set()
+        pid = None
+        for line in output.splitlines():
+            if line.startswith('p') and line[1:].isdigit():
+                pid = line[1:]
+                seen.add(pid)
+            elif line == 'fNOFD':
+                raise DeployError('lsof could not inspect process files')
+            elif line.startswith('n'):
+                if any(error in line for error in ('Permission denied', '(readlink:', '(opendir:', '(stat:')):
+                    raise DeployError('lsof returned unreadable process files')
+                if pid is None or len(line) == 1:
+                    raise DeployError('invalid lsof name record')
+                named.add(pid)
+                target = owner(Path(line[1:]))
+                if target is not None:
+                    protected.add(target)
+        # Missing processes may have exited. A still-live or reused PID not
+        # represented in lsof means the snapshot is incomplete: do not delete.
+        for process, start in processes.items():
+            try:
+                now = (process / 'stat').read_text().rsplit(')', 1)[1].split()[19]
+                if now != start:
+                    raise InspectionBlocked('PID reused during inspection')
+                if (not targeted or process.name in restricted) and process.name not in named:
+                    raise DeployError('incomplete lsof snapshot')
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+        LOG.info('Release cleanup process inspection source=sudo_lsof targeted=%s processes=%s', targeted, len(seen))
+    return protected
+
+
 def cleanup_releases():
     """Bound deploy artifacts, under deployment_lock; never remove application data.
 
@@ -582,78 +672,19 @@ def cleanup_releases():
     protected.update(stage for stage, record in records.items()
                      if record.get('status') not in terminal)
     full_chain = set(protected)
-    # First read arguments (not provided by lsof) for every service-user process.
-    # A restrictive /proc may deny cwd/fd/maps even for the same UID. In that
-    # case use an existing noninteractive sudo+lsof capability, never change it.
-    processes = {}
-    restricted = False
-    try:
-        for process in PROC.iterdir():
-            if not process.name.isdigit():
-                continue
-            try:
-                if process.stat().st_uid != os.getuid():
-                    continue
-                text = (process / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
-                stat_fields = (process / 'stat').read_text().rsplit(')', 1)[1].split()
-                if stat_fields[0] == 'Z':  # zombie: no address space or open files
-                    continue
-                if not text.strip():
-                    raise DeployError('live process arguments unavailable')
-                start = stat_fields[19]
-                processes[process] = start
-                protected.update(stage for stage in records if str(stage) + '/' in text)
-                try:
-                    paths = [process / 'cwd', process / 'exe']
-                    paths.extend((process / 'fd').iterdir())
-                    for path in paths:
-                        try:
-                            target = owner(Path(os.readlink(path)))
-                            if target is not None:
-                                protected.add(target)
-                        except FileNotFoundError:
-                            pass
-                    mappings = (process / 'maps').read_text()
-                    protected.update(stage for stage in records if str(stage) + '/' in mappings)
-                except PermissionError:
-                    restricted = True
-            except (FileNotFoundError, ProcessLookupError):
-                continue
-        if restricted:
-            if RESTRICTED_HELPER or not shutil.which('lsof'):
-                raise DeployError('privileged read-only process inspection unavailable')
-            # Explicit -n: no prompt even for a manually invoked deployment.
-            output = run(['sudo', '-n', 'lsof', '-nP', '-a', '-u', str(os.getuid()), '-F', 'pfn'],
-                         capture=True, timeout=60, require_clean_stderr=True)
-            seen = set()
-            named = set()
-            pid = None
-            for line in output.splitlines():
-                if line.startswith('p') and line[1:].isdigit():
-                    pid = line[1:]
-                    seen.add(pid)
-                elif line == 'fNOFD':
-                    raise DeployError('lsof could not inspect process files')
-                elif line.startswith('n'):
-                    if any(error in line for error in ('Permission denied', '(readlink:', '(opendir:', '(stat:')):
-                        raise DeployError('lsof returned unreadable process files')
-                    named.add(pid)
-                    target = owner(Path(line[1:]))
-                    if target is not None:
-                        protected.add(target)
-            # Missing processes may have exited. A still-live or reused PID not
-            # represented in lsof means the snapshot is incomplete: do not delete.
-            for process, start in processes.items():
-                try:
-                    now = (process / 'stat').read_text().rsplit(')', 1)[1].split()[19]
-                    if process.name not in named or now != start:
-                        raise DeployError('process snapshot changed or incomplete')
-                except (FileNotFoundError, ProcessLookupError):
-                    continue
-            LOG.info('Release cleanup process inspection source=sudo_lsof processes=%s', len(seen))
-    except (OSError, RuntimeError, ValueError, IndexError, DeployError, subprocess.TimeoutExpired) as exc:
-        LOG.warning('Release cleanup skipped: process references unavailable type=%s', type(exc).__name__)
-        return
+    for targeted in (False, True):
+        try:
+            protected.update(process_references(records, owner, targeted=targeted))
+            break
+        except (OSError, RuntimeError, ValueError, IndexError, subprocess.TimeoutExpired) as exc:
+            # DeployError here contains only fixed inspection diagnostics from
+            # this module. Never expose stderr, process arguments or paths.
+            reason = str(exc) if isinstance(exc, DeployError) else type(exc).__name__
+            if targeted or isinstance(exc, (InspectionBlocked, subprocess.TimeoutExpired)):
+                LOG.warning('Release cleanup skipped: process references unavailable reason=%s', reason)
+                return
+            LOG.warning('Release cleanup retrying process inspection reason=%s', reason)
+            time.sleep(0.25)
     # Never recurse into a mounted filesystem inside a historical release.
     try:
         for line in Path('/proc/self/mountinfo').read_text().splitlines():
@@ -842,6 +873,7 @@ def deploy(options):
             if options.web_url:
                 health_check(options.web_url)
             ready(options.service, options.api_url)
+            safe_cleanup_releases()
             LOG.info('Deployment not required: no cumulative runtime changes; live release unchanged.')
             return
     safe_cleanup_releases()
