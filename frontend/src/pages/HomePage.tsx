@@ -1,3 +1,4 @@
+import { DeskShortcuts } from '../components/Desk'
 import { useVisitFilter } from '../hooks/visit'
 import { ArrowUpRight, Search, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -52,6 +53,7 @@ export function HomePage() {
             )}
           </label>
         </PageHeader>
+        <DeskShortcuts />
         <div className="directory-tools">
           <div className="directory-filters" aria-label="模块分类">
             {categories.map((item) => (

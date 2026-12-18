@@ -1,3 +1,4 @@
+import { directory, activeEntry } from './navigation'
 import { expect, test } from './fixtures'
 
 test('overview directory is independent of database, searchable and categorized', async ({
@@ -78,7 +79,7 @@ test('all module routes remain reachable from navigation', async ({ page }) => {
     ['微盘观察', 'microcap-temperature'],
     ['业绩选股', 'cash-cow'],
   ]) {
-    await navigation.getByRole('link', { name, exact: true }).click()
+    await (await directory(page)).getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(path + '$'))
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
       (
@@ -89,10 +90,7 @@ test('all module routes remain reachable from navigation', async ({ page }) => {
       )[name] ?? name,
       { timeout: 15000 },
     )
-    await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    await activeEntry(page, name)
   }
   await navigation.getByRole('link', { name: '总览', exact: true }).click()
   await expect(page.locator('.research-card')).toHaveCount(7)
@@ -105,7 +103,9 @@ for (const [group, first, second, label] of [
   ['微盘观察', 'microcap-temperature', 'microcap-breadth', '微盘新高新低'],
   ['业绩选股', 'dividend-selection', 'cash-cow', '奶牛股'],
 ]) {
-  test(`group tabs preserve direct links, active navigation and mobile layout: ${first} to ${second}`, async ({ page }) => {
+  test(`group tabs preserve direct links, active navigation and mobile layout: ${first} to ${second}`, async ({
+    page,
+  }) => {
     await page.route('**/api/v1/**', (route) =>
       route.fulfill({ status: 503, json: { detail: '测试无数据' } }),
     )
@@ -124,11 +124,7 @@ for (const [group, first, second, label] of [
       'aria-current',
       'page',
     )
-    await expect(
-      page
-        .getByRole('navigation', { name: '主导航' })
-        .getByRole('link', { name: group, exact: true }),
-    ).toHaveAttribute('aria-current', 'page')
+    await activeEntry(page, group)
     await page.reload()
     await expect(tabs).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -175,15 +171,10 @@ test('navigation prioritizes market views and removes workspace label', async ({
   )
   await page.goto('/')
   const navigation = page.getByRole('navigation', { name: '主导航' })
-  // Auth session loading can outlive page.goto(); evaluateAll alone does not wait for nav links.
-  await expect
-    .poll(() =>
-      navigation
-        .getByRole('link')
-        .evaluateAll((links) => links.map((link) => link.getAttribute('aria-label'))),
-    )
-    .toEqual([
-      '总览',
+  if (testInfo.project.name === 'mobile') {
+    await expect(navigation.locator(':scope > *')).toHaveText(['首页', '看板', '研究', '我的'])
+    const menu = await directory(page)
+    await expect(menu.getByRole('link')).toHaveText([
       '市场情绪',
       '动量观察',
       '微盘观察',
@@ -192,8 +183,31 @@ test('navigation prioritizes market views and removes workspace label', async ({
       '业绩选股',
       '博主动态监控',
       '个人持仓',
+      '管理中心',
       '系统配置',
     ])
+    await page.keyboard.press('Escape')
+  } else {
+    // Auth session loading can outlive page.goto(); evaluateAll alone does not wait for nav links.
+    await expect
+      .poll(() =>
+        navigation
+          .getByRole('link')
+          .evaluateAll((links) => links.map((link) => link.getAttribute('aria-label'))),
+      )
+      .toEqual([
+        '总览',
+        '市场情绪',
+        '动量观察',
+        '微盘观察',
+        '大宗商品',
+        '个股机构持仓',
+        '业绩选股',
+        '博主动态监控',
+        '个人持仓',
+        '系统配置',
+      ])
+  }
   await expect(page.getByText('工作空间', { exact: true })).toHaveCount(0)
   if (testInfo.project.name === 'desktop') {
     const brand = page.getByRole('link', { name: '发奋墙 首页' })
@@ -288,11 +302,7 @@ test('compact bookmarks scroll and support keyboard without activating the wrong
     'aria-current',
     'page',
   )
-  await expect(
-    page
-      .getByRole('navigation', { name: '主导航' })
-      .getByRole('link', { name: '市场情绪', exact: true }),
-  ).toHaveAttribute('aria-current', 'page')
+  await activeEntry(page, '市场情绪')
   await page.goto('/')
   for (const term of ['国家队动态', 'ETF份额', '流通市值']) {
     await page.getByRole('textbox', { name: '搜索研究模块' }).fill(term)

@@ -34,6 +34,7 @@ export function AccountAccess({ children }: { children: ReactNode }) {
     setSession(next)
   }
   function signedOut() {
+    document.title = '登录 · 发奋墙'
     setCsrf('')
     setPassword('')
     setSession((old) => (old ? { ...old, user: null, csrf_token: null } : null))
@@ -85,10 +86,13 @@ export function AccountAccess({ children }: { children: ReactNode }) {
         ) : !session.configured ? (
           <div className="account-setup">
             <p>请先在服务器终端创建管理员。</p>
-            <code>
-              APP_ENV_FILE=config/app.config backend/.venv/bin/python backend/manage_users.py init
-              --username admin
-            </code>
+            <details>
+              <summary>管理员初始化说明</summary>
+              <code>
+                APP_ENV_FILE=config/app.config backend/.venv/bin/python backend/manage_users.py init
+                --username admin
+              </code>
+            </details>
           </div>
         ) : insecure ? (
           <p role="alert">请配置并通过 HTTPS 访问后登录，避免密码和会话通过 HTTP 明文传输。</p>

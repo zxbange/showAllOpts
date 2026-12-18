@@ -29,6 +29,38 @@ function Editor() {
     [notice, setNotice] = useState(''),
     [reload, setReload] = useState(0)
   const saved = useRef<SystemConfiguration | null>(null)
+  const dirty =
+    !!config &&
+    (passwordEdited ||
+      Object.keys(integrationDraft).length > 0 ||
+      (['database', 'schedules', 'runtime'] as const).some(
+        (k) => JSON.stringify(config[k]) !== JSON.stringify(saved.current?.[k]),
+      ))
+  useEffect(() => {
+    if (!dirty) return
+    function before(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    function leave(e: MouseEvent) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element)) return
+      const link = e.target.closest<HTMLAnchorElement>('a[href]')
+      if (
+        link &&
+        link.pathname !== window.location.pathname &&
+        !window.confirm('系统配置尚未保存，放弃修改并离开？')
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', before)
+    document.addEventListener('click', leave, true)
+    return () => {
+      window.removeEventListener('beforeunload', before)
+      document.removeEventListener('click', leave, true)
+    }
+  }, [dirty])
   const switchBusy = useRef(false)
   useEffect(() => {
     const c = new AbortController()
@@ -99,6 +131,12 @@ function Editor() {
   }
   async function submit(test = false) {
     if (!config || busy) return
+    const clearing = Object.entries(integrationDraft)
+      .filter(([, v]) => v === '')
+      .map(([k]) => k)
+    if (passwordEdited && !password) clearing.push('数据库密码')
+    if (!test && clearing.length && !window.confirm('确认清除以下配置？ ' + clearing.join('、')))
+      return
     setBusy(test ? 'test' : 'save')
     setError('')
     setNotice('')
@@ -152,6 +190,10 @@ function Editor() {
         </nav>
       </PageHeader>
       <CalendarNotice />
+      <p className="settings-mode">
+        任务开关立即生效，时间、运行参数及连接配置需保存。
+        {dirty && <strong> · 有未保存更改</strong>}
+      </p>
       {error && (
         <p role="alert" className="system-settings-error">
           {error}
@@ -312,6 +354,7 @@ function Editor() {
                 type="button"
                 className="button button-quiet"
                 onClick={() => {
+                  if (dirty && !window.confirm('重新读取将放弃尚未保存的修改，继续？')) return
                   setPassword('')
                   setPasswordEdited(false)
                   setIntegrationDraft({})

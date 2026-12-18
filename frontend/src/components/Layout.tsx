@@ -1,6 +1,16 @@
 import { VisitProvider } from '../hooks/visit'
+import { DeskProvider, useDesk } from './Desk'
+import { Finder } from './Finder'
 import { useLayoutEffect, useRef } from 'react'
-import { ChartNoAxesCombined, ChevronRight, House, Layers3 } from 'lucide-react'
+import {
+  ChartNoAxesCombined,
+  ChevronRight,
+  House,
+  Layers3,
+  PanelLeft,
+  PanelsTopLeft,
+  Settings,
+} from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { PageHeaderActionsProvider } from './PageHeaderActions'
 import { CollectionOutcomesProvider, CollectionOutcomeLight } from './CollectionOutcome'
@@ -8,14 +18,16 @@ import { PageCollectionHistory } from './CollectionHistory'
 import { CacheControl } from './CacheControl'
 import { useAuth } from './AccountAccess'
 import { accountRequest } from '../api/http'
-import { researchModules, navigationModules, groupForPath } from '../lib/modules'
+import { individualModules, researchModules, navigationModules, groupForPath } from '../lib/modules'
 
 export function Layout() {
   const { pathname } = useLocation()
   return (
     <CollectionOutcomesProvider enabled={pathname !== '/'}>
       <VisitProvider>
-        <LayoutContent />
+        <DeskProvider>
+          <LayoutContent />
+        </DeskProvider>
       </VisitProvider>
     </CollectionOutcomesProvider>
   )
@@ -36,9 +48,28 @@ function LayoutContent() {
     }
   }, [location.pathname])
   const group = groupForPath(location.pathname)
+  const { prefs, save } = useDesk()
+  const title =
+    individualModules.find((m) => m.path === location.pathname)?.name ??
+    (
+      {
+        '/': '总览',
+        '/research': '研究看板',
+        '/account': session?.user?.role === 'admin' ? '用户管理' : '我的账号',
+        '/manage': '管理中心',
+        '/personal-holdings': '个人持仓',
+        '/system-configuration': '系统配置',
+        '/stock': '个股研究',
+      } as Record<string, string>
+    )[location.pathname] ??
+    group?.name ??
+    '研究工作台'
+  useLayoutEffect(() => {
+    document.title = title + ' · 发奋墙'
+  }, [title])
   const isHome = location.pathname === '/'
   return (
-    <div className="app-shell">
+    <div className={'app-shell' + (prefs.compact ? ' compact-desk' : '')}>
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
@@ -47,8 +78,17 @@ function LayoutContent() {
           <span className="brand-mark">
             <ChartNoAxesCombined size={22} strokeWidth={2.4} />
           </span>
-          <span>发奋墙</span>
+          <span className="brand-title">发奋墙</span>
         </Link>
+        <NavLink
+          className="board-link"
+          to="/research?tab=summary"
+          title="研究看板"
+          aria-label="打开研究看板"
+        >
+          <PanelsTopLeft size={18} />
+          <span>研究看板</span>
+        </NavLink>
         <nav ref={navigation} className="main-nav" aria-label="主导航">
           <NavLink to="/" end aria-label="总览" title="总览">
             <House size={18} />
@@ -97,6 +137,21 @@ function LayoutContent() {
             </NavLink>
           )}
         </nav>
+        {session?.user?.role === 'admin' && (
+          <NavLink className="board-link admin-link" to="/manage" title="管理中心">
+            <Settings size={18} />
+            <span>管理中心</span>
+          </NavLink>
+        )}
+        <button
+          className="collapse-nav"
+          aria-label="折叠侧栏"
+          aria-pressed={prefs.compact}
+          onClick={() => save({ compact: !prefs.compact })}
+        >
+          <PanelLeft size={18} />
+          <span>收起侧栏</span>
+        </button>
       </aside>
       <div className="workspace">
         <header className="topbar">
@@ -105,22 +160,30 @@ function LayoutContent() {
             <Link to="/">研究工作台</Link>
             <ChevronRight size={13} />
             <span>
-              {isHome
-                ? '总览'
-                : location.pathname === '/research'
-                  ? '研究看板'
-                  : location.pathname === '/personal-holdings'
-                    ? '个人持仓'
-                    : location.pathname === '/system-configuration'
-                      ? '系统配置'
-                      : (group?.name ??
-                        researchModules.find((module) => location.pathname.startsWith(module.path))
-                          ?.name ??
-                        '研究模块')}
-              {location.pathname.includes('/industries/') ? ' / 趋势详情' : ''}
+              {['/account', '/manage', '/stock'].includes(location.pathname)
+                ? title
+                : isHome
+                  ? '总览'
+                  : location.pathname === '/research'
+                    ? '研究看板'
+                    : location.pathname === '/personal-holdings'
+                      ? '个人持仓'
+                      : location.pathname === '/system-configuration'
+                        ? '系统配置'
+                        : (group?.name ??
+                          researchModules.find((module) =>
+                            location.pathname.startsWith(module.path),
+                          )?.name ??
+                          '研究模块')}
+              {location.pathname.includes('/industries/') || location.pathname.includes('/funds/')
+                ? ' / 趋势详情'
+                : group && title !== group.name
+                  ? ' / ' + title
+                  : ''}
             </span>
           </div>
           <div className="topbar-right">
+            <Finder />
             {session?.user?.role === 'admin' && <CacheControl />}
             <div className="account-menu">
               <span className="account-name">{session?.user?.username}</span>

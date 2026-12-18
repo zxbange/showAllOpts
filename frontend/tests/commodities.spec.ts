@@ -1,3 +1,4 @@
+import { activeEntry } from './navigation'
 import { readFileSync } from 'node:fs'
 import { test, expect } from './fixtures'
 test('A00 ranges and missing evidence, navigation and responsive table', async ({ page }, info) => {
@@ -45,9 +46,7 @@ test('A00 ranges and missing evidence, navigation and responsive table', async (
   await expect(page.getByText(/失败日期回补：/)).toHaveCount(0)
   await expect(page.getByText(/待核验日期.*个：/)).toHaveCount(0)
   await expect(page.getByText(/每次最多尝试一个失败日/)).toHaveCount(0)
-  await expect(
-    page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '大宗商品' }),
-  ).toHaveAttribute('aria-current', 'page')
+  await activeEntry(page, '大宗商品')
   await expect(page.locator('.commodity-chart canvas')).toBeVisible()
   await expect(page.getByText('每天 11:00、18:00 自动采集 · 北京时间')).toHaveCount(0)
   await expect(page.getByRole('cell', { name: '未核验', exact: true })).toHaveCount(2)
@@ -55,7 +54,9 @@ test('A00 ranges and missing evidence, navigation and responsive table', async (
   await expect(page.getByText('目标日报价读取失败', { exact: true })).toBeVisible()
   await expect(page.locator('.commodity-collection-status')).toContainText('2026-11-03')
   await expect(page.locator('.commodity-collection-status')).toContainText('2026-11-02')
-  await expect(page.locator('.page-header').getByRole('button', { name: '更新数据', exact: true })).toBeVisible()
+  await expect(
+    page.locator('.page-header').getByRole('button', { name: '更新数据', exact: true }),
+  ).toBeVisible()
   await page.getByRole('button', { name: '更新数据' }).click()
   expect(updates).toBe(1)
   await expect(page.getByRole('button', { name: '更新数据' })).toBeEnabled()

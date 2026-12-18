@@ -9,6 +9,7 @@ import { SystemConfigurationPage } from './pages/SystemConfigurationPage'
 import { UsersPage } from './pages/UsersPage'
 import { PersonalHoldingsPage } from './pages/PersonalHoldingsPage'
 
+const ManagePage = lazy(() => import('./pages/ManagePage').then((m) => ({ default: m.ManagePage })))
 const ResearchPage = lazy(() =>
   import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })),
 )
@@ -94,6 +95,14 @@ export default function App() {
             />
             <Route path="system-configuration" element={<SystemConfigurationPage />} />
             <Route path="account" element={<UsersPage />} />
+            <Route
+              path="manage"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <ManagePage />
+                </Suspense>
+              }
+            />
             <Route index element={<HomePage />} />
             <Route
               path="research"
@@ -242,6 +251,14 @@ export default function App() {
                   <Link className="button button-primary" to="/">
                     返回首页
                   </Link>
+                  <button
+                    className="button button-quiet"
+                    onClick={() =>
+                      document.querySelector<HTMLButtonElement>('.finder-trigger')?.click()
+                    }
+                  >
+                    搜索研究模块
+                  </button>
                 </div>
               }
             />

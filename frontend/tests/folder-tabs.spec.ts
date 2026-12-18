@@ -1,3 +1,4 @@
+import { directory } from './navigation'
 import { test, expect } from './fixtures'
 
 test('three performance modules preserve URLs, stable layout, contrast and hit targets', async ({
@@ -119,11 +120,8 @@ test('three performance modules preserve URLs, stable layout, contrast and hit t
   await expect(nav.getByRole('link').first()).toHaveAttribute('aria-current', 'page')
   await nav.getByRole('link', { name: '高股息低估值（银行业）', exact: true }).click()
   await expect(page).toHaveURL(/dividend-selection\?method=bank$/)
-  const mainEntry = page
-    .getByRole('navigation', { name: '主导航' })
-    .getByRole('link', { name: '业绩选股', exact: true })
   for (let repeat = 0; repeat < 2; repeat += 1) {
-    await mainEntry.click()
+    await (await directory(page)).getByRole('link', { name: '业绩选股', exact: true }).click()
     await expect(page).toHaveURL(/cash-cow$/)
     await expect(nav.getByRole('link').first()).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)

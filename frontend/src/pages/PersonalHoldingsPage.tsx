@@ -5,6 +5,7 @@ import { PageHeaderActions } from '../components/PageHeaderActions'
 import { PageHeader } from '../components/PageHeader'
 import { useResource } from '../hooks/useResource'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useDesk } from '../components/Desk'
 import { useAuth } from '../components/AccountAccess'
 import { api as research } from '../api/research'
 import { apiFetch } from '../api/http'
@@ -236,6 +237,8 @@ function ComparisonTable({ version }: { version: number }) {
 }
 
 function Holdings() {
+  const { prefs, save } = useDesk()
+  const [strategyFilter, setStrategy] = useState('')
   const [compare, showComparison] = useState(false)
   const [expanded, expand] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
@@ -413,175 +416,212 @@ function Holdings() {
                   : '等待交易时段'}
         </span>
       </PageHeader>
-      <section aria-label="当前持仓">
-        <div className="holdings-section-title">
-          <h2>当前持仓</h2>
-          <span>
-            {groups.length} 个策略 · {status?.rows.length ?? 0} 项持仓
-          </span>
-        </div>
-        {!status?.baseline ? (
-          <p className="holdings-card">等待首次完整持仓快照。</p>
-        ) : groups.length === 0 ? (
-          <p className="holdings-card">当前无持仓（最近一次完整查询为空）。</p>
-        ) : (
-          <>
-            <p className="holdings-valuation-date">
-              {close?.trade_date ? (
-                <>
-                  收盘价日期：<time dateTime={close.trade_date}>{close.trade_date}</time>
-                </>
-              ) : (
-                '收盘价暂不可用'
-              )}
-            </p>
-            <div className="holdings-groups">
-              {groups.map(([strategy, rows]) => {
-                const total = valuationValue(close?.strategy_totals, strategy)
-                return (
-                  <article className="holdings-card" key={strategy}>
-                    <header>
-                      <h3 className="holdings-strategy-heading">
-                        <span>{strategy}</span>
-                        <small className="holdings-valuation-total">
-                          {total == null ? '待定（收盘价缺失）' : `总市值 ${total} 元`}
-                        </small>
-                      </h3>
-                      <span>{rows.length} 只</span>
-                    </header>
-                    <ScrollableTableRegion className="holdings-scroll" label="持仓表格，可横向滚动">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>股票</th>
-                            <th>代码</th>
-                            <th>股数</th>
-                            <th scope="col" className="holdings-close-price">
-                              收盘价
-                            </th>
-                            <th>策略内占比</th>
-                            <th>持有策略数</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map((row) => (
-                            <tr key={row.code}>
-                              <td>{row.name}</td>
-                              <td>{row.code}</td>
-                              <td>{row.amt}</td>
-                              <td className="holdings-close-price">
-                                {valuationValue(close?.prices, row.code) ?? '—'}
-                              </td>
-                              <td>
-                                {Number(total) > 0 &&
-                                valuationValue(close?.prices, row.code) != null
-                                  ? (
-                                      (Number(row.amt) *
-                                        Number(valuationValue(close?.prices, row.code)) *
-                                        100) /
-                                      Number(total)
-                                    ).toFixed(2) + '%'
-                                  : '—'}
-                              </td>
-                              <td>{overlap.get(row.code)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </ScrollableTableRegion>
-                  </article>
-                )
-              })}
-            </div>
-          </>
-        )}
-      </section>
-      <details className="holdings-card" onToggle={(e) => showComparison(e.currentTarget.open)}>
-        <summary>持仓行业与选股对照</summary>
-        {compare && status && <ComparisonTable key={status.version} version={status.version} />}
-      </details>
-      <details className="holdings-card" onToggle={(e) => expand(e.currentTarget.open)}>
-        <summary>历史策略市值</summary>
-        {expanded && <Valuations key={status?.version} />}
-      </details>
-      <section className="holdings-card holdings-history" aria-label="仓位变动">
-        <div className="holdings-section-title">
-          <h2>仓位变动</h2>
-          <label>
-            历史日期{' '}
-            <select
-              aria-label="历史日期"
-              value={history.days.includes(day) ? day : ''}
-              disabled={!history.days.length}
-              onChange={(event) => {
-                if (event.target.value) setDay(event.target.value)
-              }}
-            >
-              <option value="">
-                {history.days.length ? '选择已有记录的日期' : '暂无历史记录'}
-              </option>
-              {history.days.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {historyError && (
-          <p role="alert" className="holdings-error">
-            {historyError}
-          </p>
-        )}
-        <h3 className="holdings-day">
-          {day} <small>北京时间</small>
-        </h3>
-        {!history.events.length ? (
-          <p className="holdings-empty">当天暂无仓位变动记录。</p>
-        ) : (
-          <ScrollableTableRegion
-            className="holdings-scroll holdings-history-scroll"
-            label="仓位变动表，可上下左右滚动"
+      <div className="tool-row">
+        <button aria-pressed={prefs.mask} onClick={() => save({ mask: !prefs.mask })}>
+          {prefs.mask ? '显示持仓' : '隐藏持仓'}
+        </button>
+        {!prefs.mask && groups.length > 1 && (
+          <select
+            aria-label="按策略筛选当前持仓"
+            value={strategyFilter}
+            onChange={(e) => setStrategy(e.target.value)}
           >
-            <table>
-              <thead>
-                <tr>
-                  <th>检测时间</th>
-                  <th>策略</th>
-                  <th>股票</th>
-                  <th>代码</th>
-                  <th>变动</th>
-                  <th>股数变化</th>
-                  <th>变化后</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.events.map((event) => (
-                  <tr key={event.id}>
-                    <td title={stamp(event.observed_at)}>
-                      {new Date(event.observed_at).toLocaleTimeString('zh-CN', {
-                        timeZone: 'Asia/Shanghai',
-                        hour12: false,
-                      })}
-                    </td>
-                    <td>{event.strategy2}</td>
-                    <td>{event.name}</td>
-                    <td>{event.code}</td>
-                    <td>
-                      <span className={'holdings-event ' + event.kind}>{names[event.kind]}</span>
-                    </td>
-                    <td>{event.delta.startsWith('-') ? event.delta : '+' + event.delta}</td>
-                    <td>{event.after}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollableTableRegion>
+            <option value="">全部策略</option>
+            {groups.map(([s]) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         )}
-        {history.next_before && (
-          <button className="button" disabled={loadingMore} onClick={() => void more()}>
-            加载更多
-          </button>
-        )}
-      </section>
+      </div>
+      {prefs.mask ? (
+        <p className="holdings-card">已隐藏持仓明细、历史市值和仓位变动。</p>
+      ) : (
+        <>
+          <section aria-label="当前持仓">
+            <div className="holdings-section-title">
+              <h2>当前持仓</h2>
+              <span>
+                {groups.length} 个策略 · {status?.rows.length ?? 0} 项持仓
+              </span>
+            </div>
+            {!status?.baseline ? (
+              <p className="holdings-card">等待首次完整持仓快照。</p>
+            ) : groups.length === 0 ? (
+              <p className="holdings-card">当前无持仓（最近一次完整查询为空）。</p>
+            ) : (
+              <>
+                <p className="holdings-valuation-date">
+                  {close?.trade_date ? (
+                    <>
+                      收盘价日期：<time dateTime={close.trade_date}>{close.trade_date}</time>
+                    </>
+                  ) : (
+                    '收盘价暂不可用'
+                  )}
+                </p>
+                <div className="holdings-groups">
+                  {groups
+                    .filter(
+                      ([s]) =>
+                        !strategyFilter ||
+                        strategyFilter === s ||
+                        !groups.some(([name]) => name === strategyFilter),
+                    )
+                    .map(([strategy, rows]) => {
+                      const total = valuationValue(close?.strategy_totals, strategy)
+                      return (
+                        <article className="holdings-card" key={strategy}>
+                          <header>
+                            <h3 className="holdings-strategy-heading">
+                              <span>{strategy}</span>
+                              <small className="holdings-valuation-total">
+                                {total == null ? '待定（收盘价缺失）' : `总市值 ${total} 元`}
+                              </small>
+                            </h3>
+                            <span>{rows.length} 只</span>
+                          </header>
+                          <ScrollableTableRegion
+                            className="holdings-scroll"
+                            label="持仓表格，可横向滚动"
+                          >
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>股票</th>
+                                  <th>代码</th>
+                                  <th>股数</th>
+                                  <th scope="col" className="holdings-close-price">
+                                    收盘价
+                                  </th>
+                                  <th>策略内占比</th>
+                                  <th>持有策略数</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {rows.map((row) => (
+                                  <tr key={row.code}>
+                                    <td>{row.name}</td>
+                                    <td>{row.code}</td>
+                                    <td>{row.amt}</td>
+                                    <td className="holdings-close-price">
+                                      {valuationValue(close?.prices, row.code) ?? '—'}
+                                    </td>
+                                    <td>
+                                      {Number(total) > 0 &&
+                                      valuationValue(close?.prices, row.code) != null
+                                        ? (
+                                            (Number(row.amt) *
+                                              Number(valuationValue(close?.prices, row.code)) *
+                                              100) /
+                                            Number(total)
+                                          ).toFixed(2) + '%'
+                                        : '—'}
+                                    </td>
+                                    <td>{overlap.get(row.code)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </ScrollableTableRegion>
+                        </article>
+                      )
+                    })}
+                </div>
+              </>
+            )}
+          </section>
+          <details className="holdings-card" onToggle={(e) => showComparison(e.currentTarget.open)}>
+            <summary>持仓行业与选股对照</summary>
+            {compare && status && <ComparisonTable key={status.version} version={status.version} />}
+          </details>
+          <details className="holdings-card" onToggle={(e) => expand(e.currentTarget.open)}>
+            <summary>历史策略市值</summary>
+            {expanded && <Valuations key={status?.version} />}
+          </details>
+          <section className="holdings-card holdings-history" aria-label="仓位变动">
+            <div className="holdings-section-title">
+              <h2>仓位变动</h2>
+              <label>
+                历史日期{' '}
+                <select
+                  aria-label="历史日期"
+                  value={history.days.includes(day) ? day : ''}
+                  disabled={!history.days.length}
+                  onChange={(event) => {
+                    if (event.target.value) setDay(event.target.value)
+                  }}
+                >
+                  <option value="">
+                    {history.days.length ? '选择已有记录的日期' : '暂无历史记录'}
+                  </option>
+                  {history.days.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {historyError && (
+              <p role="alert" className="holdings-error">
+                {historyError}
+              </p>
+            )}
+            <h3 className="holdings-day">
+              {day} <small>北京时间</small>
+            </h3>
+            {!history.events.length ? (
+              <p className="holdings-empty">当天暂无仓位变动记录。</p>
+            ) : (
+              <ScrollableTableRegion
+                className="holdings-scroll holdings-history-scroll"
+                label="仓位变动表，可上下左右滚动"
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      <th>检测时间</th>
+                      <th>策略</th>
+                      <th>股票</th>
+                      <th>代码</th>
+                      <th>变动</th>
+                      <th>股数变化</th>
+                      <th>变化后</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.events.map((event) => (
+                      <tr key={event.id}>
+                        <td title={stamp(event.observed_at)}>
+                          {new Date(event.observed_at).toLocaleTimeString('zh-CN', {
+                            timeZone: 'Asia/Shanghai',
+                            hour12: false,
+                          })}
+                        </td>
+                        <td>{event.strategy2}</td>
+                        <td>{event.name}</td>
+                        <td>{event.code}</td>
+                        <td>
+                          <span className={'holdings-event ' + event.kind}>
+                            {names[event.kind]}
+                          </span>
+                        </td>
+                        <td>{event.delta.startsWith('-') ? event.delta : '+' + event.delta}</td>
+                        <td>{event.after}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollableTableRegion>
+            )}
+            {history.next_before && (
+              <button className="button" disabled={loadingMore} onClick={() => void more()}>
+                加载更多
+              </button>
+            )}
+          </section>
+        </>
+      )}
       <section className="holdings-toolbar">
         <div>
           <small>最近成功读取：{stamp(status?.observed_at ?? null)}</small>

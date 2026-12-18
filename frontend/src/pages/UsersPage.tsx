@@ -1,11 +1,14 @@
 import { PageHeader } from '../components/PageHeader'
-import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth, type User } from '../components/AccountAccess'
 import { accountRequest } from '../api/http'
 
 export function UsersPage() {
   const { session, signedOut } = useAuth()
   const admin = session?.user?.role === 'admin'
+  const [security, setSecurity] = useState(false)
+  const resetOrigin = useRef<HTMLButtonElement | null>(null)
   const [users, setUsers] = useState<User[]>([])
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -49,48 +52,69 @@ export function UsersPage() {
         </p>
       )}
       {message && <p role="status">{message}</p>}
-      <section className="account-panel">
-        <h2>修改我的密码</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void act(async () => {
-              await accountRequest('/password', { old_password: old, new_password: next })
-              setOld('')
-              setNext('')
-              signedOut()
-            })
-          }}
-        >
-          <label>
-            原密码
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={old}
-              onChange={(e) => setOld(e.target.value)}
-              required
-              maxLength={128}
-            />
-          </label>
-          <label>
-            新密码
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-              required
-              minLength={12}
-              maxLength={128}
-            />
-          </label>
-          <button className="button button-primary" disabled={busy}>
-            修改密码并重新登录
-          </button>
-        </form>
-      </section>
       {admin && (
+        <nav className="tool-row" aria-label="账号分区">
+          <button aria-pressed={!security} onClick={() => setSecurity(false)}>
+            成员管理
+          </button>
+          <button
+            aria-pressed={security}
+            onClick={() => {
+              setTarget(null)
+              setReset('')
+              setSecurity(true)
+            }}
+          >
+            个人安全
+          </button>
+          <Link to="/personal-holdings">个人持仓</Link>
+          <Link to="/manage">管理中心</Link>
+        </nav>
+      )}
+      {(!admin || security) && (
+        <section className="account-panel">
+          <h2>修改我的密码</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void act(async () => {
+                await accountRequest('/password', { old_password: old, new_password: next })
+                setOld('')
+                setNext('')
+                signedOut()
+              })
+            }}
+          >
+            <label>
+              原密码
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={old}
+                onChange={(e) => setOld(e.target.value)}
+                required
+                maxLength={128}
+              />
+            </label>
+            <label>
+              新密码
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={next}
+                onChange={(e) => setNext(e.target.value)}
+                required
+                minLength={12}
+                maxLength={128}
+              />
+            </label>
+            <button className="button button-primary" disabled={busy}>
+              修改密码并重新登录
+            </button>
+          </form>
+        </section>
+      )}
+      {admin && !security && (
         <>
           <section className="account-panel">
             <h2>创建用户</h2>
@@ -163,7 +187,8 @@ export function UsersPage() {
                         <button
                           className="button button-quiet"
                           disabled={busy}
-                          onClick={() => {
+                          onClick={(e) => {
+                            resetOrigin.current = e.currentTarget
                             setTarget(user)
                             setReset('')
                           }}
@@ -218,6 +243,7 @@ export function UsersPage() {
           {target && (
             <section className="account-panel">
               <h2>重置 {target.username} 的密码</h2>
+              <p>确认后该账号的已有登录会失效。</p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -234,6 +260,7 @@ export function UsersPage() {
                   新密码
                   <input
                     type="password"
+                    autoFocus
                     value={reset}
                     onChange={(e) => setReset(e.target.value)}
                     minLength={12}
@@ -250,6 +277,7 @@ export function UsersPage() {
                   className="button"
                   onClick={() => {
                     setTarget(null)
+                    resetOrigin.current?.focus()
                     setReset('')
                   }}
                 >

@@ -1,3 +1,4 @@
+import { directory } from './navigation'
 import { expect, test, adminSession } from './fixtures'
 const configuration = {
   revision: 1,
@@ -65,8 +66,14 @@ test('uncertain manual submission reuses request id and repeated clicks are lock
     } else await r.fulfill({ status: 202, json: { id: ids[0], status: 'queued' } })
   })
   await page.goto('/etf-shares')
-  await expect(page.locator('.page-header').getByRole('button', { name: '更新数据', exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'ETF采集管理' }).getByRole('button', { name: '更新数据', exact: true })).toHaveCount(0)
+  await expect(
+    page.locator('.page-header').getByRole('button', { name: '更新数据', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'ETF采集管理' })
+      .getByRole('button', { name: '更新数据', exact: true }),
+  ).toHaveCount(0)
   await page.getByLabel('重新尝试当前目标日已耗尽重试的数据（3项）').check()
   await page.getByRole('button', { name: '更新数据', exact: true }).click()
   await expect(page.getByRole('button', { name: '提交中…' })).toBeDisabled()
@@ -231,17 +238,25 @@ test('ETF lamp changes from waiting red to verified green for the same run', asy
       json: {
         ...ready,
         cache_pending: false,
-        recent_runs: [{
-          id: 'original-run',
-          trigger: 'scheduled',
-          status: recovered ? 'complete' : 'partial',
-          requested_at: '2026-11-26T08:00:00+08:00',
-          finished_at: finished,
-          time_basis: 'completed_at',
-          ...(recovered ? { publication_recovered_at: published } : {
-            error_details: { code: 'publication_pending', stage: 'cache_publish', message: '等待缓存发布' },
-          }),
-        }],
+        recent_runs: [
+          {
+            id: 'original-run',
+            trigger: 'scheduled',
+            status: recovered ? 'complete' : 'partial',
+            requested_at: '2026-11-26T08:00:00+08:00',
+            finished_at: finished,
+            time_basis: 'completed_at',
+            ...(recovered
+              ? { publication_recovered_at: published }
+              : {
+                  error_details: {
+                    code: 'publication_pending',
+                    stage: 'cache_publish',
+                    message: '等待缓存发布',
+                  },
+                }),
+          },
+        ],
       },
     }),
   )
@@ -287,10 +302,7 @@ test('late status from a departed page cannot replace new page status', async ({
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('region', { name: 'ETF采集管理' })).toHaveCount(0)
   holdOldPage = false
-  await page
-    .getByRole('navigation', { name: '主导航' })
-    .getByRole('link', { name: '市场情绪', exact: true })
-    .click()
+  await (await directory(page)).getByRole('link', { name: '市场情绪', exact: true }).click()
   await expect(page).toHaveURL(/etf-shares$/)
   await expect(page.getByRole('button', { name: '更新数据', exact: true })).toBeEnabled()
   const oldResponses = heldResponses
@@ -419,15 +431,38 @@ test('uncertain cancellation retries only the current manual task', async ({ pag
   expect(starts).toBe(0)
 })
 
-test('recent collection history keeps failure and shows newer manual success first', async ({ page }) => {
-  await page.route('**/api/v1/etf-shares/collection-status', route => route.fulfill({ json: {
-    ...ready,
-    runs: [{ slot: '2026-11-18T09:00:00+08:00', status: 'failed', error: 'source_unavailable' }],
-    recent_runs: [
-      { id: 'manual-success', trigger: 'manual', status: 'complete', requested_at: '2026-11-18T10:00:00+08:00', finished_at: '2026-11-18T10:02:00+08:00', time_basis: 'completed_at' },
-      { id: 'auto-failed', trigger: 'scheduled', status: 'failed', requested_at: '2026-11-18T09:00:00+08:00', finished_at: '2026-11-18T09:01:00+08:00', attempt: 1, time_basis: 'completed_at' },
-    ],
-  } }))
+test('recent collection history keeps failure and shows newer manual success first', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/etf-shares/collection-status', (route) =>
+    route.fulfill({
+      json: {
+        ...ready,
+        runs: [
+          { slot: '2026-11-18T09:00:00+08:00', status: 'failed', error: 'source_unavailable' },
+        ],
+        recent_runs: [
+          {
+            id: 'manual-success',
+            trigger: 'manual',
+            status: 'complete',
+            requested_at: '2026-11-18T10:00:00+08:00',
+            finished_at: '2026-11-18T10:02:00+08:00',
+            time_basis: 'completed_at',
+          },
+          {
+            id: 'auto-failed',
+            trigger: 'scheduled',
+            status: 'failed',
+            requested_at: '2026-11-18T09:00:00+08:00',
+            finished_at: '2026-11-18T09:01:00+08:00',
+            attempt: 1,
+            time_basis: 'completed_at',
+          },
+        ],
+      },
+    }),
+  )
   await page.goto('/etf-shares')
   await page.getByText('最近采集记录', { exact: true }).click()
   const rows = page.locator('.etf-collection-panel details li')
@@ -436,14 +471,36 @@ test('recent collection history keeps failure and shows newer manual success fir
   await expect(rows.nth(1)).toContainText('自动采集 · 失败')
 })
 
-test('automatic retry success remains separate from the original failed attempt', async ({ page }) => {
-  await page.route('**/api/v1/etf-shares/collection-status', route => route.fulfill({ json: {
-    ...ready,
-    recent_runs: [
-      { id: 'retry-success', trigger: 'scheduled', status: 'complete', requested_at: '2026-11-18T09:30:00+08:00', finished_at: '2026-11-18T09:31:00+08:00', attempt: 2, time_basis: 'completed_at' },
-      { id: 'auto-failed', trigger: 'scheduled', status: 'failed', requested_at: '2026-11-18T09:00:00+08:00', finished_at: null, attempt: 1, time_basis: 'legacy_request_time' },
-    ],
-  } }))
+test('automatic retry success remains separate from the original failed attempt', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/etf-shares/collection-status', (route) =>
+    route.fulfill({
+      json: {
+        ...ready,
+        recent_runs: [
+          {
+            id: 'retry-success',
+            trigger: 'scheduled',
+            status: 'complete',
+            requested_at: '2026-11-18T09:30:00+08:00',
+            finished_at: '2026-11-18T09:31:00+08:00',
+            attempt: 2,
+            time_basis: 'completed_at',
+          },
+          {
+            id: 'auto-failed',
+            trigger: 'scheduled',
+            status: 'failed',
+            requested_at: '2026-11-18T09:00:00+08:00',
+            finished_at: null,
+            attempt: 1,
+            time_basis: 'legacy_request_time',
+          },
+        ],
+      },
+    }),
+  )
   await page.goto('/etf-shares')
   await page.getByText('最近采集记录', { exact: true }).click()
   const rows = page.locator('.etf-collection-panel details li')

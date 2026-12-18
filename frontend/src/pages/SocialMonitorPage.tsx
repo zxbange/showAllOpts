@@ -1,6 +1,6 @@
 import { CollectionHistoryPanel } from '../components/CollectionHistory'
 import { PageHeader } from '../components/PageHeader'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ModuleSwitch } from '../components/ModuleSwitch'
 import { useAuth } from '../components/AccountAccess'
 import { useCallback, useState } from 'react'
@@ -136,7 +136,10 @@ function authorState(author: Author, status: Status) {
 export function SocialMonitorPage() {
   const admin = useAuth().session?.user?.role === 'admin'
   const visibleViews = admin ? views : views.filter((item) => item.id !== 'settings')
-  const [view, setView] = useState<View>('feed')
+  const [params, setParams] = useSearchParams()
+  const view = visibleViews.find((item) => item.id === params.get('view'))?.id ?? 'feed'
+  const setView = (next: View) =>
+    setParams(next === 'feed' ? {} : { view: next }, { replace: true })
   const [status, setStatus] = useState<Status | null>(null)
   const [feed, setFeed] = useState<Feed>({ total: 0, page: 1, items: [] })
   const [page, setPage] = useState(1)
@@ -545,7 +548,11 @@ export function SocialMonitorPage() {
                       disabled={busy}
                       className="button"
                       onClick={() => {
-                        if (window.confirm(`删除 ${authorName(author)} 的监控及已采集帖子？`))
+                        if (
+                          window.confirm(
+                            `将永久删除 ${authorName(author)} 的监控及已采集帖子。若只想停止采集，请取消并暂停监控。确定删除？`,
+                          )
+                        )
                           void action(async () => {
                             setStatus(await api<Status>(`/authors/${author.id}/delete`, {}))
                             setAuthorFilter('')
