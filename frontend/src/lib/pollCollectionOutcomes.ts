@@ -12,6 +12,7 @@ export function pollCollectionOutcomes(
   let request: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let lastPartial: string | null | undefined
   async function poll() {
     let delay = 5000
     request = new AbortController()
@@ -19,7 +20,13 @@ export function pollCollectionOutcomes(
     timeout = setTimeout(() => current.abort(), 10000)
     try {
       const next = await fetchOutcomes(current.signal)
-      if (!Object.values(next.items).some((item) => item?.running)) delay = 30000
+      // Check once for a late ETF cache publication without polling a stalled run forever.
+      const etf = next.items['etf-shares']
+      const partial = etf?.outcome === 'partial' ? etf.finished_at : undefined
+      const awaitingPublication = partial !== undefined && partial !== lastPartial
+      lastPartial = partial
+      if (!awaitingPublication && !Object.values(next.items).some((item) => item?.running))
+        delay = 30000
       if (!stopped) onData(next)
     } catch {
       if (!stopped) onUnavailable()

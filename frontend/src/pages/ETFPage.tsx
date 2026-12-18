@@ -23,7 +23,8 @@ export function ETFPage() {
     compactHistoryRanges.find((r) => String(r.value) === params.get('days'))?.value ?? 365
   const mode = params.get('mode') === 'marketValue' ? 'marketValue' : 'shares'
   function update(changes: Record<string, string | null>) {
-    const next = new URLSearchParams(params)
+    // BrowserRouter can still be rendering the previous navigation during rapid edits.
+    const next = new URLSearchParams(window.location.search)
     for (const [key, v] of Object.entries(changes)) {
       if (v) next.set(key, v)
       else next.delete(key)

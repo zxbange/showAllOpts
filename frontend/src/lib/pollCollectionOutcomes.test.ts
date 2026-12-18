@@ -61,3 +61,19 @@ it('aborts an in-flight request and ignores its late result after navigation awa
   expect(unavailable).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+it('rechecks each partial ETF run once before resuming idle polling', async () => {
+  vi.useFakeTimers()
+  const partial = (finished_at: string) => ({
+    items: { 'etf-shares': { outcome: 'partial', finished_at } },
+  })
+  const fetch = vi.fn().mockResolvedValue(partial('first'))
+  const stop = pollCollectionOutcomes(true, fetch, vi.fn(), vi.fn())
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(29999)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  fetch.mockResolvedValue(partial('second'))
+  await vi.advanceTimersByTimeAsync(5001)
+  expect(fetch).toHaveBeenCalledTimes(4)
+  stop()
+})
