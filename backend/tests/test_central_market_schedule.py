@@ -96,7 +96,8 @@ def test_manual_run_notifies_when_enabled_with_or_without_changes(tmp_path, monk
 @pytest.mark.parametrize('moment, expected', [
     ('2026-11-13T23:59:00+08:00', '2026-11-16T23:58:00+08:00'),
     ('2026-09-30T23:59:00+08:00', '2026-10-08T23:58:00+08:00'),
-    ('2026-12-31T23:59:00+08:00', None),
+    ('2026-12-31T23:59:00+08:00', '2027-01-04T23:58:00+08:00'),
+    ('2027-12-31T23:59:00+08:00', None),
 ])
 @pytest.mark.parametrize('existing_ledger', [False, True])
 def test_next_run_skips_closed_dates_and_stops_at_unknown_calendar(tmp_path, moment, expected, existing_ledger):

@@ -7,7 +7,7 @@ from app.services.social import SocialMonitor
 from test_social import clock
 
 
-@pytest.mark.parametrize('stamp', ['2026-11-07T10:00:00+08:00', '2026-10-01T10:00:00+08:00', '2027-01-04T10:00:00+08:00'])
+@pytest.mark.parametrize('stamp', ['2026-11-07T10:00:00+08:00', '2026-10-01T10:00:00+08:00', '2028-01-04T10:00:00+08:00'])
 def test_calendar_blocks_cubes_not_blogger_posts(tmp_path, stamp):
     service = SocialMonitor(Settings(_env_file=None, log_dir=tmp_path, social_worker_enabled=False))
     service.add_author('weibo', '123456', 'test')
@@ -27,7 +27,8 @@ def test_calendar_blocks_cubes_not_blogger_posts(tmp_path, stamp):
 @pytest.mark.parametrize('stamp,expected', [
     ('2026-11-07T10:00:00+08:00', '2026-11-09T09:00:00+08:00'),
     ('2026-10-01T10:00:00+08:00', '2026-10-08T09:00:00+08:00'),
-    ('2027-01-04T10:00:00+08:00', None),
+    ('2027-01-01T10:00:00+08:00', '2027-01-04T09:00:00+08:00'),
+    ('2028-01-04T10:00:00+08:00', None),
 ])
 def test_next_cube_check_skips_closed_calendar(tmp_path, stamp, expected):
     service = SocialMonitor(Settings(_env_file=None, log_dir=tmp_path, social_worker_enabled=False))
@@ -39,7 +40,7 @@ def test_unknown_calendar_cube_only_has_no_next_check(tmp_path):
     service = SocialMonitor(Settings(_env_file=None, log_dir=tmp_path, social_worker_enabled=False))
     service.add_cube('ZH123456')
     service.update_config({'enabled': True, 'xueqiu_cookie': 'test-only', 'telegram_enabled': False})
-    with clock('2027-01-04T10:00:00+08:00'):
+    with clock('2028-01-04T10:00:00+08:00'):
         service.save_next_check()
         with service.db() as db:
             assert service.config(db)['next_check'] is None

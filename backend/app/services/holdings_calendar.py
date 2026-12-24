@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import TypedDict
 
 
-# Verified against the SSE annual exchange closure notice, not the civil work calendar.
+# Verified against annual exchange closure notices, not the civil work calendar.
 # Add a year only after its official full-year notice has been published and reviewed.
 class ExchangeCalendar(TypedDict):
     source: str
@@ -21,6 +21,19 @@ CALENDARS: dict[int, ExchangeCalendar] = {
             ('05-01', '05-05'),
             ('06-19', '06-21'),
             ('09-25', '09-27'),
+            ('10-01', '10-07'),
+        ],
+    },
+    2027: {
+        # SZSE notice 深证会〔2026〕492号, issued 2026-12-23.
+        'source': 'https://www.stcn.com/xinpi/jg-detail.html?id=10140063',
+        'holidays': [
+            ('01-01', '01-03'),
+            ('02-05', '02-13'),
+            ('04-03', '04-05'),
+            ('05-01', '05-05'),
+            ('06-09', '06-09'),
+            ('09-15', '09-15'),
             ('10-01', '10-07'),
         ],
     },

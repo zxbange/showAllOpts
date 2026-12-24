@@ -276,7 +276,7 @@ def test_edit_during_first_busy_tick_uses_saved_plan_boundary(scheduled):
     cache.tick()
     assert len(calls) == 1
 
-@pytest.mark.parametrize('stamp', ['2026-11-07T12:00:00+08:00', '2026-10-01T12:00:00+08:00', '2027-01-04T12:00:00+08:00'])
+@pytest.mark.parametrize('stamp', ['2026-11-07T12:00:00+08:00', '2026-10-01T12:00:00+08:00', '2028-01-04T12:00:00+08:00'])
 def test_closed_or_unknown_day_blocks_automatic_not_manual(scheduled, stamp):
     _, cache, clock, calls = scheduled
     clock[0] = datetime.fromisoformat(stamp)
@@ -304,7 +304,8 @@ def test_normal_schedule_does_not_replay_isolated_manual_full_restore(scheduled)
 @pytest.mark.parametrize('stamp,expected', [
     ('2026-11-07T10:00:00+08:00', '2026-11-09T07:00:00+08:00'),
     ('2026-10-01T10:00:00+08:00', '2026-10-08T07:00:00+08:00'),
-    ('2027-01-04T10:00:00+08:00', None),
+    ('2027-01-01T10:00:00+08:00', '2027-01-04T07:00:00+08:00'),
+    ('2028-01-04T10:00:00+08:00', None),
 ])
 def test_next_refresh_skips_closed_and_unknown_days(scheduled, stamp, expected):
     _, cache, clock, _ = scheduled

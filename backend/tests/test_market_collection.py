@@ -417,7 +417,9 @@ def test_weekend_calendar_check_is_cached_and_not_a_synthetic_trading_day(tmp_pa
         assert [row[0] for row in db.execute('SELECT trade_date FROM days')] == ['2026-11-13']
 
 
-def test_new_year_calendar_not_treated_as_known_holiday(tmp_path):
+def test_new_year_calendar_not_treated_as_known_holiday(tmp_path, monkeypatch):
+    from app.services import holdings_calendar
+    monkeypatch.setattr(holdings_calendar, 'CALENDARS', {2026: holdings_calendar.CALENDARS[2026]})
     collection, provider, writer, clock = worker(tmp_path, moment=datetime(2027, 1, 5, 0, 1, tzinfo=CHINA), schedule=time(18, 30))
     assert not collection.tick()
     assert collection.status()['error'] is None
