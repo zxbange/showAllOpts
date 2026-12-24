@@ -152,7 +152,7 @@ def test_idle_disconnect_reconnects_next_poll(monitor):
     assert len(counts)==2 and len(job.history('2026-11-02')['events'])==1
 
 
-@pytest.mark.parametrize('day,expected', [('2026-11-02',True),('2026-11-01',False),('2026-10-01',False),('2026-10-10',False),('2026-02-23',False),('2026-02-24',True),('2027-01-04',None),('2025-12-31',None)])
+@pytest.mark.parametrize('day,expected', [('2026-11-02',True),('2026-11-01',False),('2026-10-01',False),('2026-10-10',False),('2026-02-23',False),('2026-02-24',True),('2028-01-04',None),('2025-12-31',None)])
 def test_calendar_coverage(day,expected):
     assert trading_day(date.fromisoformat(day)) is expected
 
@@ -166,10 +166,12 @@ def test_window_closes_releases_and_next_day_compares(monitor):
     now[0]+=timedelta(seconds=1);assert job.poll()
     assert job.history('2026-11-03')['events'][0]['kind']=='clear'
     assert not job.history('2026-11-02')['events']
-    now[0]=datetime(2027,1,4,2,tzinfo=timezone.utc);assert not job.poll()
+    now[0] = datetime(2028, 1, 4, 2, tzinfo=timezone.utc)
+    assert not job.poll()
     assert job.status()['trading_day'] is None
     assert '日历' in job.status()['calendar_error']
-    now[0]=datetime(2027,1,9,2,tzinfo=timezone.utc);assert not job.poll()
+    now[0] = datetime(2028, 1, 9, 2, tzinfo=timezone.utc)
+    assert not job.poll()
     assert in_window(datetime(2026,11,2,4,tzinfo=timezone.utc))  # lunch included
 
 
@@ -302,7 +304,7 @@ def test_interrupted_configuration_publication_does_not_trap_active_version(moni
     assert database_config(job.settings)['password']=='new-intended-secret'
 
 
-@pytest.mark.parametrize('moment', [datetime(2026,11,2,12,tzinfo=timezone.utc), datetime(2026,11,1,2,tzinfo=timezone.utc), datetime(2027,1,4,2,tzinfo=timezone.utc)])
+@pytest.mark.parametrize('moment', [datetime(2026,11,2,12,tzinfo=timezone.utc), datetime(2026,11,1,2,tzinfo=timezone.utc), datetime(2028,1,4,2,tzinfo=timezone.utc)])
 def test_manual_outside_window_idempotent_and_persistent(monitor, moment):
     job,source,now,config,counts,closed=monitor
     now[0]=moment
@@ -593,7 +595,7 @@ def test_broken_legacy_configuration_preserves_pointer_and_snapshot(tmp_path):
     assert not job.state()['enabled']
     job.stop()
 
-@pytest.mark.parametrize('stamp', ['2026-11-07T02:00:00+00:00', '2026-10-01T02:00:00+00:00', '2027-01-04T02:00:00+00:00'])
+@pytest.mark.parametrize('stamp', ['2026-11-07T02:00:00+00:00', '2026-10-01T02:00:00+00:00', '2028-01-04T02:00:00+00:00'])
 def test_closed_day_manual_failure_is_terminal_and_next_workday_is_normal(monitor, monkeypatch, stamp):
     job, source, now, *_ = monitor
     job.set_enabled(True)
@@ -683,3 +685,16 @@ def test_status_reuses_only_matching_versions(monitor):
     tick(monitor, [row(amt='50')])
     changed = job.status(first['version'], first['quote_version'])
     assert changed['rows'][0]['amt'] == '50' and 'close_valuation' in changed
+
+
+def test_2027_holdings_resumes_on_first_open_session(monitor):
+    job, source, now, *_ = monitor
+    job.set_enabled(True)
+    replace(source, [row()])
+    now[0] = datetime(2027, 1, 1, 2, tzinfo=timezone.utc)
+    assert not job.poll()
+    assert job.status()['trading_day'] is False
+    now[0] = datetime(2027, 1, 4, 2, tzinfo=timezone.utc)
+    assert job.poll()
+    assert job.status()['trading_day'] is True
+    assert job.status()['rows']

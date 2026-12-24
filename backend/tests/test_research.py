@@ -58,7 +58,8 @@ def test_rotation_and_gaps():
     assert result['items'][0]['code'] == 'A'
     assert result['items'][0]['changes'][1] is None
     assert coverage([date(2026, 1, 5), date(2026, 1, 7)])['missing'] == [date(2026, 1, 6)]
-    assert coverage([date(2027, 1, 1)])['unknown_days'] == 1
+    assert coverage([date(2027, 1, 1)])['unknown_days'] == 0
+    assert coverage([date(2028, 1, 1)])['unknown_days'] == 1
 
 
 def test_alert_channels_cooldown_and_recovery(tmp_path):

@@ -553,7 +553,7 @@ def test_manual_custom_evening_schedule_does_not_admit_same_statistics_day(monit
 
 
 def test_manual_unknown_calendar_does_not_connect_or_change_existing_data(monitor, monkeypatch):
-    later = datetime(2027, 1, 4, 14, tzinfo=m.CHINA)
+    later = datetime(2028, 1, 4, 14, tzinfo=m.CHINA)
     day = date(2026, 12, 31)
     save_points(monitor, [(day, 250)])
     calls = provider(monkeypatch, [day])
@@ -569,6 +569,7 @@ def test_manual_unknown_calendar_does_not_connect_or_change_existing_data(monito
     (datetime(2026, 11, 26, 8, tzinfo=m.CHINA), date(2026, 11, 25)),
     (datetime(2026, 11, 30, 8, tzinfo=m.CHINA), date(2026, 11, 27)),
     (datetime(2026, 10, 8, 8, tzinfo=m.CHINA), date(2026, 9, 30)),
+    (datetime(2027, 1, 4, 8, tzinfo=m.CHINA), date(2026, 12, 31)),
 ])
 def test_automatic_and_manual_share_previous_verified_statistics_day(monitor, monkeypatch, moment, expected):
     today = moment.date()

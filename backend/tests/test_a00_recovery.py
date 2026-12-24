@@ -217,7 +217,8 @@ def test_recovery_log_identifies_unverified_dates(setup, monkeypatch, caplog):
     (datetime(2026,11,7,3,tzinfo=timezone.utc), '2026-11-06'),
     (datetime(2026,11,8,3,tzinfo=timezone.utc), '2026-11-06'),
     (datetime(2026,10,1,3,tzinfo=timezone.utc), '2026-09-30'),
-    (datetime(2027,1,4,3,tzinfo=timezone.utc), None)])
+    (datetime(2027,1,1,3,tzinfo=timezone.utc), '2026-12-31'),
+    (datetime(2028,1,4,3,tzinfo=timezone.utc), None)])
 def test_closed_automatic_skips_but_manual_failure_is_isolated(setup, monkeypatch, instant, manual_target):
     clock, _, job = setup
     clock[0] = instant
@@ -291,10 +292,10 @@ def test_automatic_collection_stops_before_second_request_after_china_midnight(s
 def test_known_holiday_targets_retired_but_unknown_calendar_preserved(setup):
     _, settings, job = setup
     with job.db() as db:
-        for day in ('2026-10-01', '2027-01-04'):
+        for day in ('2026-10-01', '2028-01-04'):
             db.execute('INSERT INTO failed_targets VALUES(?,?,?)', (day,'failed','old'))
     restarted = commodities.Commodities(settings)
-    assert [x['day'] for x in restarted.status()['pendingTargets']] == ['2027-01-04']
+    assert [x['day'] for x in restarted.status()['pendingTargets']] == ['2028-01-04']
 
 
 def test_manual_failure_crossing_into_weekend_keeps_prior_queue(setup, monkeypatch):

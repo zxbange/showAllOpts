@@ -10,7 +10,8 @@ CHINA = ZoneInfo('Asia/Shanghai')
 
 @pytest.mark.parametrize(('day', 'verified_target'), [
     ('2026-11-07', '2026-11-06'), ('2026-10-01', '2026-09-30'),
-    ('2027-01-04', '2027-01-04'),  # Official dynamic calendar can cover outside the static scheduler year.
+    ('2027-01-01', '2026-12-31'),
+    ('2028-01-04', '2028-01-04'),  # Official dynamic calendar can cover outside the static scheduler year.
 ])
 def test_etf_auto_closed_but_manual_failure_not_enrolled(tmp_path, day, verified_target):
     from test_etf_collection import worker
@@ -33,7 +34,7 @@ def test_etf_auto_closed_but_manual_failure_not_enrolled(tmp_path, day, verified
     assert rows and all(tuple(row) == (verified_target, 'manual_only', 0) for row in rows)
 
 
-@pytest.mark.parametrize('day', ['2026-11-14', '2026-10-01', '2027-01-04'])
+@pytest.mark.parametrize('day', ['2026-11-14', '2026-10-01', '2027-01-01', '2028-01-04'])
 def test_market_auto_gate_manual_dependency_failure_does_not_schedule_retry(tmp_path, day):
     from test_market_collection import worker
     moment = datetime.fromisoformat(day + 'T23:58:00').replace(tzinfo=CHINA)
@@ -144,3 +145,26 @@ def test_auto_crossing_weekend_respects_module_run_policy(tmp_path, kind):
         calls = len(source.quote_calls)
         assert not w.tick()
         assert len(source.quote_calls) == calls
+
+
+def test_etf_2027_first_session_admits_normal_slot(tmp_path):
+    from test_etf_collection import worker
+
+    w, source, _ = worker(tmp_path)
+    holiday = datetime(2027, 1, 1, 19, tzinfo=CHINA)
+    first_open = datetime(2027, 1, 4, 19, tzinfo=CHINA)
+    w.clock = lambda: holiday
+    assert not w.tick(holiday)
+    assert not source.calls
+
+    # Isolate slot admission from the source-specific dynamic calendar.
+    admitted = []
+    def record_slot(db, slot, config, **kwargs):
+        admitted.append(slot)
+        return True
+
+    w._run = record_slot
+    w.clock = lambda: first_open
+    assert w.tick(first_open)
+    assert admitted == [first_open.replace(hour=18, minute=30)]
+    assert not source.calls
