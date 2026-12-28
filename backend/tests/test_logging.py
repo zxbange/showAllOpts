@@ -102,6 +102,23 @@ def test_files_format_error_split_and_secret_redaction(tmp_path):
         logging.shutdown()
 
 
+def test_http_client_logging_does_not_expose_urls_at_info(tmp_path, capsys):
+    configure_logging(Settings(_env_file=None, log_dir=tmp_path, log_level='DEBUG'))
+    try:
+        for name in ('httpx', 'httpcore'):
+            logger = logging.getLogger(name)
+            assert logger.getEffectiveLevel() == logging.WARNING
+            logger.info('HTTP Request: POST https://example.invalid/private-token')
+            logger.warning('transport-warning')
+        console = capsys.readouterr().err
+        application = (tmp_path / 'app.log').read_text(encoding='utf-8')
+        for output in (console, application):
+            assert 'private-token' not in output
+            assert output.count('transport-warning') == 2
+    finally:
+        logging.shutdown()
+
+
 def test_formatter_strips_color_and_redacts_urls_for_console_too():
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)

@@ -25,7 +25,6 @@
 - [Linux 运行与部署](operations/linux-deployment.md)
 - [本地缓存与数据同步](operations/local-cache.md)
 - [模块诊断日志](operations/logging-diagnostics.md)
-- [微博、雪球服务器扫码登录](operations/social-browser-login.md)
 - [System configuration](operations/system-configuration.md)
 - [API worker 退出诊断](operations/worker-health-diagnostics.md)
 - [全站账号与 IP HTTPS](operations/账号与HTTPS配置.md)
@@ -63,7 +62,6 @@
 - [个人持仓（管理员）](data/personal-holdings.md) · [Tushare 设置](data/tushare-settings.md)
 - [计算入库与历史兼容](data/raw-pipeline.md)
 - [高股息低估值：当前名单和历史档案恢复](data/selection-history-recovery.md)
-- [博主动态监控](data/social-monitor.md)
 - [估值标尺](data/valuation-ruler.md)
 
 ## 工具入口

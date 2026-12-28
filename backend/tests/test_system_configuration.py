@@ -84,7 +84,7 @@ def test_missing_key_cannot_replace_existing_configuration(tmp_path):
 
 @pytest.mark.parametrize('key,changes', [
     ('market', {'times': ['25:01']}), ('commodities', {'times': ['18:00', '11:00']}),
-    ('holdings', {'enabled': True, 'table': ''}), ('social', {'min_interval_minutes': 16, 'max_interval_minutes': 10}),
+    ('holdings', {'enabled': True, 'table': ''}), ('holdings', {'interval_seconds': 0}),
 ])
 def test_invalid_task_configuration(tmp_path, key, changes):
     config = service(tmp_path)
@@ -221,15 +221,15 @@ def test_configured_times_and_windows(tmp_path):
     config = service(tmp_path)
     body = form(config)
     body['schedules']['commodities']['times'] = ['10:15', '19:20']
-    body['schedules']['social'].update(enabled=True, start='08:30', end='22:10')
+    body['schedules']['holdings'].update(enabled=True, table='positions', start='08:30', end='22:10')
     config.save(body)
     moment = datetime(2026, 11, 14, 19, 30, tzinfo=ZoneInfo('Asia/Shanghai'))
     assert latest_task_slot(config.settings, 'commodities', moment).strftime('%H:%M') == '19:20'
-    assert window_open(config.settings, 'social', moment)
-    assert not window_open(config.settings, 'social', moment.replace(hour=23))
-    following = datetime.fromtimestamp(next_window_time(config.settings, 'social', moment.replace(hour=23)), moment.tzinfo)
+    assert window_open(config.settings, 'holdings', moment)
+    assert not window_open(config.settings, 'holdings', moment.replace(hour=23))
+    following = datetime.fromtimestamp(next_window_time(config.settings, 'holdings', moment.replace(hour=23)), moment.tzinfo)
     assert following.strftime('%Y-%m-%d %H:%M') == '2026-11-15 08:30'
-    assert not window_open(config.settings, 'social_cubes', moment, weekdays=True)
+    assert not window_open(config.settings, 'holdings', moment, weekdays=True)
 
 def test_valuation_tick_uses_saved_time_and_can_enable_without_restart(tmp_path, monkeypatch):
     from datetime import datetime
@@ -255,16 +255,6 @@ def test_margin_tick_uses_saved_time(tmp_path, monkeypatch):
     worker.tick(moment - timedelta(seconds=1)); worker.tick(moment)
     assert calls[0]['slot'] == '2026-11-12T10:15:00+08:00'
 
-def test_social_runtime_uses_central_settings(tmp_path):
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    from app.services.social import SocialMonitor
-    config = service(tmp_path); worker = SocialMonitor(config.settings)
-    body = form(config); body['schedules']['social'].update(enabled=True, start='08:30', end='20:00', min_interval_minutes=3, max_interval_minutes=5); config.save(body)
-    with worker.db() as db:
-        assert worker.config(db)['enabled'] and worker.config(db)['interval_min'] == 180
-    moment = datetime(2026, 11, 12, 8, 20, tzinfo=ZoneInfo('Asia/Shanghai'))
-    assert worker.night_time(moment) and not worker.night_time(moment.replace(minute=30))
 
 
 def test_earnings_share_daily_schedule_and_migrate_month_end(tmp_path):

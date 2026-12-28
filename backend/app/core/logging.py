@@ -13,6 +13,13 @@ from sqlalchemy.engine import make_url
 from app.core.config import Settings
 from app.core.diagnostics import diagnostic_details
 
+# HTTPX emits full request URLs at INFO, including query strings and webhook
+# credentials. Keep low-level HTTP logging quiet even before app startup, and
+# explicitly preserve this policy when configuring the process loggers.
+_HTTP_LOGGERS = ('httpx', 'httpcore')
+for _name in _HTTP_LOGGERS:
+    logging.getLogger(_name).setLevel(logging.WARNING)
+
 ANSI_ESCAPE = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 # Kept for standalone diagnostic scripts importing this legacy helper.
 CREDENTIAL_URL = re.compile(r'(?i)([a-z][a-z0-9+.-]*://)[^\s/@]+:[^\s/@]+@')
@@ -98,7 +105,7 @@ def logging_config(settings: Settings):
     directory = settings.log_path
     # Do not pass a database URL into logs. Also redact known values in driver errors.
     secrets = [settings.db_password.get_secret_value()]
-    secrets.append(settings.social_browser_login_key.get_secret_value())
+    secrets.extend([settings.feishu_webhook.get_secret_value(), settings.feishu_secret.get_secret_value()])
     secrets.append(settings.asharehub_api_key.get_secret_value())
     secrets.append(settings.tushare_token.get_secret_value())
     secrets.extend([settings.validation_admin_key.get_secret_value(), settings.validation_encryption_key.get_secret_value()])
@@ -131,9 +138,13 @@ def logging_config(settings: Settings):
         },
         'root': {'handlers': ['console', 'application', 'errors'], 'level': settings.log_level},
         'loggers': {
-            name: {'handlers': [], 'level': settings.log_level, 'propagate': True,
-                   'filters': ['polling_access'] if name == 'uvicorn.access' else []}
-            for name in ('uvicorn', 'uvicorn.error', 'uvicorn.access', 'app', 'launcher', 'frontend')
+            **{
+                name: {'handlers': [], 'level': settings.log_level, 'propagate': True,
+                       'filters': ['polling_access'] if name == 'uvicorn.access' else []}
+                for name in ('uvicorn', 'uvicorn.error', 'uvicorn.access', 'app', 'launcher', 'frontend')
+            },
+            **{name: {'handlers': [], 'level': 'WARNING', 'propagate': True}
+               for name in _HTTP_LOGGERS},
         },
     }
 

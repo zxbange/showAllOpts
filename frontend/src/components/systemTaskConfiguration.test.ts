@@ -12,14 +12,6 @@ describe('system task controls', () => {
           commodities: { enabled: true, times: ['11:00', '18:00'] },
           holdings: { enabled: false, start: '09:25', end: '15:10', interval_seconds: 15 },
           earnings_selection: { enabled: true, times: ['23:00'], telegram_notify: false },
-          social_cubes: { enabled: true, start: '09:00', end: '15:00' },
-          social: {
-            enabled: false,
-            start: '07:00',
-            end: '24:00',
-            min_interval_minutes: 10,
-            max_interval_minutes: 16,
-          },
         },
         onChange: () => {},
       }),
@@ -38,13 +30,11 @@ describe('system task controls', () => {
     expect(html).toContain('业绩选股（高股息 / 奶牛股）')
     expect(html).not.toContain('每月最后一天')
     expect(html).toContain('交易日轮询')
-    expect(html).toContain('每天轮询')
-    expect(html).toContain('单独配置')
   })
   it('uses literal HH:mm rather than locale-dependent time inputs', () => {
     const html = render()
     expect(html).not.toContain('type="time"')
-    for (const value of ['23:58', '11:00', '18:00', '23:00', '24:00']) {
+    for (const value of ['23:58', '11:00', '18:00', '23:00']) {
       expect(html).toContain(`value="${value}"`)
     }
     expect(html).toContain('HH:mm')

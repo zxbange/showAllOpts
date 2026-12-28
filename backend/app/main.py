@@ -35,8 +35,6 @@ from app.services.market_collection import MarketCollection
 from app.services.personal_holdings import PersonalHoldings
 from app.services.queue_runtime import QueueRuntime
 from app.services.red_bond_spread import RedBondSpread
-from app.services.social import SocialMonitor
-from app.services.social_browser import BrowserLogin
 from app.services.valuation_ruler import ValuationRuler
 
 logger = logging.getLogger(__name__)
@@ -102,13 +100,6 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
                     role_lease, [getattr(service, 'worker', None) for service in queue_services]))
             cleanup.callback(database.dispose)
             cleanup.push_async_callback(stop_worker, 'cache', cache)
-            social = SocialMonitor(settings)
-            cleanup.push_async_callback(stop_worker, 'social', social)
-            application.state.social = social
-            browser_login = BrowserLogin(settings, social)
-            cleanup.push_async_callback(stop_worker, 'browser_login', browser_login)
-            application.state.social_browser = browser_login
-            social.browser_login = browser_login
             margin_guarantee = MarginGuarantee(settings)
             cleanup.push_async_callback(stop_worker, 'margin_guarantee', margin_guarantee)
             application.state.margin_guarantee = margin_guarantee
@@ -162,7 +153,6 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
                 start_worker('market_collection', market_collection)
             start_worker('holdings', holdings)
             start_worker('cache', cache)
-            start_worker('social', social)
             start_worker('margin_guarantee', margin_guarantee)
             start_worker('growth_dividend', growth_dividend)
             start_worker('red_bond_spread', red_bond_spread)

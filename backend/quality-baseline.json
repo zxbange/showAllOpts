@@ -72,39 +72,13 @@
       "B008:27fbe308291e660f7126": 1,
       "B008:7b8bbdc72c37085b2eaa": 1,
       "B008:9c5e85bef233345776f3": 1,
-      "B008:a02f154695c7d42a6d6a": 1,
       "B008:be0f9428782f3ae79a6e": 1,
       "B008:c687dc60fe381d31929a": 2,
       "B008:e86b3ff33faab2db5971": 1,
-      "B008:f3b4983304b46216bb70": 1,
-      "I001:500da9ca03aa4afb3236": 1
+      "B008:f3b4983304b46216bb70": 1
     },
     "backend/app/api/routes/sentiment.py": {
       "I001:500da9ca03aa4afb3236": 1
-    },
-    "backend/app/api/routes/social.py": {
-      "B008:2794e15a98cf6721521b": 1,
-      "B008:2f1aa620d3644f9b5cfe": 1,
-      "B008:33e58fea4745ed2fa8e4": 1,
-      "B008:416c524a4b8ab2964a51": 1,
-      "B008:4d9149ff1b5b4ee12c0e": 1,
-      "B008:60e7af7f3d2bbac9f0f7": 1,
-      "B008:91377ecaca518062891d": 1,
-      "B008:9147a956c9eecceb8755": 1,
-      "B008:978aacf5b83229b87f27": 1,
-      "B008:aadce60b183a08c0f14e": 1,
-      "B008:d850a5f6feed78018ee9": 1,
-      "B008:e0ccc990b116b1a455e5": 1,
-      "B008:f31e58531383b1537f43": 1,
-      "I001:a89b86d86c7a9464943d": 1
-    },
-    "backend/app/api/routes/social_browser.py": {
-      "B008:5e44f1b93c18f45e0a05": 1,
-      "B008:601b7113913734d7d6a2": 1,
-      "B008:69767b1f3ae9303958b0": 1,
-      "B008:fb27b38a4c056ae75990": 1,
-      "B008:fcbbb5a1a8432b176857": 1,
-      "I001:a89b86d86c7a9464943d": 1
     },
     "backend/app/api/routes/system_configuration.py": {
       "B008:f02db87c0b1a07a6ea05": 1,
@@ -213,11 +187,6 @@
     "backend/app/core/worker_diagnostics.py": {
       "I001:2c1674f05bd32e01d3fa": 1
     },
-    "backend/app/main.py": {
-      "F401:0848d26a3cfef40c5b57": 1,
-      "I001:1a4bc52331cf16c78be9": 1,
-      "I001:5a185032e7c6e08a194d": 1
-    },
     "backend/app/models/breadth.py": {
       "I001:a1ebbdc32b1385e4ffd1": 1
     },
@@ -280,28 +249,8 @@
       "I001:57e4ec98c6a9d8ea166e": 1
     },
     "backend/app/services/cash_cow.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:6e33b307a64a141a4695": 1,
-      "E402:9781718638dff9308fce": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:b91204fbb27179650166": 1,
-      "E402:bc1253878f46e464f6f2": 1,
-      "E402:c01ae15564c6d88d7cd3": 1,
-      "E402:d29e9364f136ef3b202f": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:e377baff56d0ad635e94": 1,
       "F401:14703155151b747a0b96": 1,
-      "F401:35d4a029e4752a66d028": 1,
-      "I001:0fbad4ce2d7b41acc045": 1,
-      "I001:616696bad159deedffb3": 1,
-      "I001:95181fe1c8948dee187e": 1,
-      "I001:f7dee3b14d3d48a61e82": 1
+      "F401:35d4a029e4752a66d028": 1
     },
     "backend/app/services/cash_cow_combined.py": {
       "E402:2d60d124c02b1e776b23": 1,
@@ -310,9 +259,6 @@
       "E702:cf78bd03ed2bceacb1dc": 2,
       "I001:4e803627da324ab69dbf": 1,
       "I001:6dfe5637f059b7a379c7": 1
-    },
-    "backend/app/services/cash_cow_import.py": {
-      "I001:cc205ebbec335ff25d2f": 1
     },
     "backend/app/services/cash_cow_rules.py": {
       "I001:57e4ec98c6a9d8ea166e": 1
@@ -327,33 +273,11 @@
       "I001:500da9ca03aa4afb3236": 1,
       "I001:e7fa38b6a63c55785057": 1
     },
-    "backend/app/services/cci_coal.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:1a6ea4de44f735cbe8c8": 1,
-      "E402:53f3fa119e47c6342aab": 1,
-      "E402:5a4fdde9f776e273a973": 1,
-      "E402:66063475e9e6b3e69c88": 1,
-      "E402:9781718638dff9308fce": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:b91204fbb27179650166": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "I001:8b49b23adc22228d7ba1": 1,
-      "I001:f7dee3b14d3d48a61e82": 1
-    },
     "backend/app/services/cci_source.py": {
       "I001:500da9ca03aa4afb3236": 1
     },
     "backend/app/services/collection_errors.py": {
       "I001:5bd2a8e0808451796556": 1
-    },
-    "backend/app/services/collection_notifications.py": {
-      "I001:43e012ff2861b485e9c3": 1
-    },
-    "backend/app/services/collection_outcomes.py": {
-      "I001:2c1674f05bd32e01d3fa": 1,
-      "I001:900f92317a7d06155aa8": 1
     },
     "backend/app/services/collection_retention.py": {
       "I001:7fffdf710f2340ad1d36": 1
@@ -365,40 +289,18 @@
       "E731:ef346cdbc2f9431f8f21": 1
     },
     "backend/app/services/commodities.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:1cc53c57adf013f32a9b": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:53f3fa119e47c6342aab": 1,
-      "E402:5990c3911a59858d0781": 1,
-      "E402:87e5110435406a61309d": 1,
-      "E402:9781718638dff9308fce": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:b91204fbb27179650166": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E701:0e7fbe961a4aee0ca01d": 1,
       "E701:149d66b61ff26c958101": 1,
       "E701:426fa073470ddaa1efb6": 1,
       "E701:7aae433b5a763c604b91": 1,
-      "E701:7de1fb05510ce2559309": 1,
       "E701:7dfa722be972454fa28c": 1,
       "E701:9b7ed1f648f3c12786e8": 1,
-      "E701:c7373dda34114c9fe660": 1,
       "E701:d32748fa0fcd085d1c55": 1,
       "E701:d6e7775d9d1cfd32226d": 1,
       "E701:dbfc6ce64db63e1cdcff": 1,
       "E701:e40bf748c518b1e767b8": 1,
       "E701:f31fedbf4ebe0b0f7495": 1,
-      "E702:2889f632e0abe00fb0dc": 1,
-      "E702:3d9cddee5834a15be763": 1,
       "E702:be4972d4e5c7c88cc0bc": 1,
-      "E702:c38d4acd0a4d7fd1a899": 2,
-      "I001:8b49b23adc22228d7ba1": 1,
-      "I001:f7dee3b14d3d48a61e82": 1
+      "E702:c38d4acd0a4d7fd1a899": 2
     },
     "backend/app/services/commodity_source.py": {
       "B904:40dd9f449fa71e1afa12": 1,
@@ -440,32 +342,6 @@
       "I001:7c6ddeffd7456d465b84": 1,
       "I001:d4f0dcf2e94e24e7eb5a": 1
     },
-    "backend/app/services/dividend_collection.py": {
-      "B905:e08b6321c57a43190b6d": 1,
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:3574960d54b62e43eeb1": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:436d4d25bee5cb002a49": 1,
-      "E402:59c8aad6975ed36bd609": 1,
-      "E402:6ea644dbce4a11dca7e8": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:bc1253878f46e464f6f2": 1,
-      "E402:c6afb5c8327a1d27d50e": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:d498fb985f16cd7bdf5b": 1,
-      "E402:d646473ff12f428d4bdc": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:efff2421df044b332308": 1,
-      "E402:f0ba53ea8dff6a48ca24": 1,
-      "E402:f1c295419b069069a7c0": 1,
-      "I001:2c1674f05bd32e01d3fa": 1,
-      "I001:353ebc7308fb8af5ecbb": 1,
-      "I001:8b49b23adc22228d7ba1": 1
-    },
     "backend/app/services/dividend_notification_facts.py": {
       "I001:eaa9b5e76f11b61f38e2": 1
     },
@@ -476,26 +352,14 @@
       "I001:ff86c52fbdddb6a561d3": 1
     },
     "backend/app/services/earnings_schedule.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:11bb2de7457de0181f76": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:d29e9364f136ef3b202f": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "F401:34377fffde4f9a1b6f53": 1,
-      "I001:2c1674f05bd32e01d3fa": 1,
-      "I001:925f493fba86f7daa28b": 1
+      "F401:34377fffde4f9a1b6f53": 1
     },
     "backend/app/services/etf.py": {
       "B905:30b60ca5ed6e41148520": 1,
       "I001:6dfe5637f059b7a379c7": 1
     },
     "backend/app/services/etf_collection.py": {
-      "E731:1621b7ebc98167272243": 1,
-      "I001:a757f8ee938a976ae475": 1
+      "E731:1621b7ebc98167272243": 1
     },
     "backend/app/services/etf_collection_history.py": {
       "I001:5bd2a8e0808451796556": 1
@@ -534,9 +398,6 @@
     "backend/app/services/growth_dividend_source.py": {
       "E402:dcfeb942bb07abc7dd56": 1,
       "I001:3331577e9c0d62d1cf6a": 1
-    },
-    "backend/app/services/holdings_close.py": {
-      "I001:8847c3933d73ce627f24": 1
     },
     "backend/app/services/holdings_close_source.py": {
       "I001:500da9ca03aa4afb3236": 1
@@ -581,43 +442,7 @@
       "I001:cc205ebbec335ff25d2f": 1
     },
     "backend/app/services/market_collection.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:0faa517c08c260046ab0": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:34b7136aad3434753dd6": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:4f828e946e4e6a0e83c4": 1,
-      "E402:62f1990f65e6e5219635": 1,
-      "E402:637b4f8e78235f5de9d0": 1,
-      "E402:7ffeee7559f1e2b0aca6": 1,
-      "E402:855629b41a5ad935e646": 1,
-      "E402:86ca1757dfdd1dc65323": 1,
-      "E402:87e5110435406a61309d": 1,
-      "E402:88f169190464c486803f": 1,
-      "E402:93fe87373ee09f89a9b9": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:a993eab22d57224ccbd5": 1,
-      "E402:bc1253878f46e464f6f2": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:d6ff39d217140663d113": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:e2f175d2429ccba765eb": 1,
-      "E402:e43755ca337667f242aa": 1,
-      "E402:ecc23460de74157a7db6": 1,
-      "E402:f09c10ecf2191665425f": 1,
-      "E402:f8928e80b9d06b8bb8a7": 1,
-      "E402:ff502f275f44b1ae69ed": 1,
-      "E731:e5a9626c303d012bbe57": 1,
-      "F401:73273c337187390e489c": 1,
-      "F401:fd9f9b45d11b3ce96af1": 1,
-      "F841:8cea682e60d9c95f16c3": 1,
-      "I001:503792f266494d284594": 1,
-      "I001:7e45f1acea8e79bacda4": 1,
-      "I001:8b49b23adc22228d7ba1": 1,
-      "I001:d172b930968c177723ba": 1
+      "E731:e5a9626c303d012bbe57": 1
     },
     "backend/app/services/market_configuration.py": {
       "E701:2443f2402d0dd1ac06c8": 1,
@@ -672,9 +497,6 @@
       "E731:0f6674f6bccefc74a9c2": 1,
       "I001:6d09bde0067c17b5665d": 1
     },
-    "backend/app/services/market_writer.py": {
-      "I001:a1ebbdc32b1385e4ffd1": 1
-    },
     "backend/app/services/momentum.py": {
       "I001:3661ed22f3046776478c": 1
     },
@@ -714,66 +536,6 @@
     "backend/app/services/sentiment.py": {
       "I001:6dfe5637f059b7a379c7": 1
     },
-    "backend/app/services/social.py": {
-      "B023:3671586156108f7ad594": 1,
-      "B023:4900bbd11734b71cdecf": 1,
-      "B023:c58c40048eb9a6e2c6c2": 1,
-      "B023:d9a309114fcf491378fc": 1,
-      "E402:00b06e676790f4eacec2": 1,
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:2187716b5f1cc1a7c794": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:34cecb3457a034dcfa1c": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:64330975d091116ceb6b": 1,
-      "E402:6f91ce5a38fc8e4b7613": 1,
-      "E402:83fc392c8dd06a0de53b": 1,
-      "E402:8db6e1304919289fcb1c": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:bc1253878f46e464f6f2": 1,
-      "E402:c50204f149fc7ccdac1a": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:e9cd0d63c94bc6416d93": 1,
-      "F401:06530d46a1f484330887": 1,
-      "F401:5e4b521516923cafefc7": 1,
-      "F811:d408232ec704fbf80d07": 1,
-      "F811:e14b1b138388779d6073": 1,
-      "I001:2c1674f05bd32e01d3fa": 1,
-      "I001:8b49b23adc22228d7ba1": 1
-    },
-    "backend/app/services/social_browser.py": {
-      "I001:716fbe1d4171e065883b": 1
-    },
-    "backend/app/services/social_cube_sources.py": {
-      "I001:5a4b820f64859e690c74": 1
-    },
-    "backend/app/services/social_cubes.py": {
-      "B023:8ab37bda6bc569d439cc": 2,
-      "I001:5a4b820f64859e690c74": 1
-    },
-    "backend/app/services/social_images.py": {
-      "I001:2a1f2ec0c9739bbd0775": 1
-    },
-    "backend/app/services/social_notifications.py": {
-      "B023:0dbbd4630fdd2adc0c03": 1,
-      "B023:13c0591bcc8f79f8bb75": 1,
-      "B023:2ea3bfde138e5a5ff44a": 1,
-      "B023:32c9ca7ca25e8ee601b3": 1,
-      "B023:b2a19251fda46d239475": 1,
-      "B023:f209a28367f79a19a410": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:b7883d17bf1b2b74f8b2": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "I001:19e0565a32c9493ac08f": 1,
-      "I001:349121e14567a0e01f37": 1,
-      "I001:36c50682407ac4b4f7eb": 1
-    },
-    "backend/app/services/social_sources.py": {
-      "I001:2a1f2ec0c9739bbd0775": 1
-    },
     "backend/app/services/source_keys.py": {
       "I001:96372e4af67bf0b1825e": 1
     },
@@ -790,27 +552,7 @@
       "I001:58272dd3451e79749474": 1
     },
     "backend/app/services/valuation_ruler.py": {
-      "E402:037c7cb7404a4f905f09": 1,
-      "E402:09befade6b9b0f1b50e9": 1,
-      "E402:273308c9408d73d2fcd7": 1,
-      "E402:2be0f5e7bb134759e94d": 1,
-      "E402:36aa21ec1bd68ad280e8": 1,
-      "E402:4a039d0453bd5661bed2": 1,
-      "E402:7ffeee7559f1e2b0aca6": 1,
-      "E402:8181ad8735951bbd0f58": 1,
-      "E402:87e5110435406a61309d": 1,
-      "E402:93fe87373ee09f89a9b9": 1,
-      "E402:9781718638dff9308fce": 1,
-      "E402:97d05348f3d11a81e095": 1,
-      "E402:9b77a18be6bdffa40dab": 1,
-      "E402:9b99b749c642ce381370": 1,
-      "E402:a86fa6465822150a8242": 1,
-      "E402:b91204fbb27179650166": 1,
-      "E402:bc1253878f46e464f6f2": 1,
-      "E402:d3be11ffd0db067cb1ff": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
       "E701:003f0896b753a279a4af": 1,
-      "E701:0e7fbe961a4aee0ca01d": 1,
       "E701:0f128e27d3ee403f5527": 1,
       "E701:12efe0bbf457749f03c4": 1,
       "E701:33256a9c01aea1aa366a": 1,
@@ -819,15 +561,12 @@
       "E701:4b665b1d4487e06b841b": 1,
       "E701:643c495883bbc4078ebb": 1,
       "E701:6462ee8c20e20bb28fa5": 1,
-      "E701:6b0ea1e221bf5a5d9a94": 1,
-      "E701:71c092ba03afc5431776": 1,
       "E701:71f66969d03452733605": 1,
       "E701:7e0813db1a6d524f09cf": 1,
       "E701:83d82d5af4e28985ffc1": 1,
       "E701:841e2d83b03f26c0aeb5": 1,
       "E701:87f73058f6b58624f063": 1,
       "E701:8876eb6ef0a35e2ff7ab": 1,
-      "E701:8ee7cd87ae3234d7cd83": 1,
       "E701:8f6259a0602e2ac86dcd": 1,
       "E701:90aa5797c3e2a8e3bb91": 1,
       "E701:90db6db0c252fc664f1f": 1,
@@ -836,15 +575,11 @@
       "E701:9abe5f3c308451dcfc6c": 1,
       "E701:9bdfc3f7c35214e6b9b2": 1,
       "E701:a065a725790953df8590": 1,
-      "E701:a4eac9d5b9f6158d9553": 1,
-      "E701:a65dd46bd4a95540a1cb": 1,
       "E701:a790c7f196f98e7c083b": 1,
-      "E701:b14c18338d047a9ac6e4": 1,
       "E701:c1df22c36069b9bd85b6": 1,
       "E701:c90f42471c785970801b": 1,
       "E701:cb7a67db413a5854e642": 1,
       "E701:cf0887beebc32e59f7ed": 1,
-      "E701:d109b7096978a72634f7": 1,
       "E701:d6984841bcf11d68d458": 1,
       "E701:dba07e22197974b01fcc": 1,
       "E701:e142dad7ab160d03c702": 1,
@@ -858,14 +593,11 @@
       "E702:4fedcf3ebc01953708e9": 1,
       "E702:6459dea2a81382a535b6": 1,
       "E702:65eb41b4321f1bad13a2": 1,
-      "E702:7bb53a9f47061f8e0730": 3,
+      "E702:7bb53a9f47061f8e0730": 2,
       "E702:c8dd396d5d798cb54949": 1,
-      "E702:e3afc5dfa21d7592a891": 1,
       "E702:e83c04fc2a9a3a456475": 1,
       "E702:e8e266b7993b7bb9d6a0": 1,
-      "E702:ebccb236c21a023d2bf0": 1,
-      "I001:0fbad4ce2d7b41acc045": 1,
-      "I001:f7dee3b14d3d48a61e82": 1
+      "E702:ebccb236c21a023d2bf0": 1
     },
     "backend/app/services/valuation_ruler_import.py": {
       "I001:2c1674f05bd32e01d3fa": 1
@@ -979,9 +711,6 @@
       "E702:ad296986b7ff2224a1bf": 1,
       "I001:629c0c64ed7475ebafc7": 1
     },
-    "backend/tests/test_browser_diagnostic.py": {
-      "I001:416a0385869c8640f699": 1
-    },
     "backend/tests/test_cache.py": {
       "E701:15668870473d65f91385": 1,
       "E701:22fd4d062e634ad406f2": 1,
@@ -1043,7 +772,6 @@
     "backend/tests/test_cache_network.py": {
       "E701:b326cebaf47d2390ccb0": 1,
       "F401:119451bcd4a7a897ffe6": 1,
-      "F401:fb65fab09bf24fe3fca5": 1,
       "F811:354acc49a34ff67a7fc0": 1,
       "F811:3d0223a8bc9b4787f10d": 1,
       "F811:3d07c6224856a3090e27": 1,
@@ -1192,24 +920,6 @@
       "I001:0ed3e024ccde05b78081": 1,
       "I001:2c1674f05bd32e01d3fa": 1
     },
-    "backend/tests/test_collection_notifications.py": {
-      "E701:0121d30c64bb6648631b": 1,
-      "E701:1d4e84e017e708d59a07": 1,
-      "E701:3e053c475f320db0cbd9": 1,
-      "E701:66269663fd5b984b797c": 3,
-      "E701:7bf8fa8d6a4a330d3341": 1,
-      "E701:7c29d0076330ddac9a6d": 1,
-      "E701:8481b3960bfc45a651ff": 2,
-      "E701:87d325369a80344b6a58": 1,
-      "E701:dbb5592a2b8db121399d": 1,
-      "E702:23413ad208780b148c49": 1,
-      "E702:254d4ca3e38868446a42": 1,
-      "E702:2b4f5fbd5f00af0d5d21": 1,
-      "E702:6a7cdae0c01f01d20ff0": 2,
-      "E702:d4e1301f1a7e650e742a": 1,
-      "E702:dc8162c5aea32d19d4a5": 1,
-      "I001:2c1674f05bd32e01d3fa": 1
-    },
     "backend/tests/test_collection_outcome_history.py": {
       "I001:716fbe1d4171e065883b": 1
     },
@@ -1225,13 +935,6 @@
       "F811:cbb1346a947e29a2c598": 1,
       "F811:f6d0b4278173c9ca1afb": 1,
       "I001:5a185032e7c6e08a194d": 1
-    },
-    "backend/tests/test_collection_outcomes.py": {
-      "E401:ddfc23f7f4d54936fc11": 3,
-      "E401:f95512c2f805c1bc0e8b": 1,
-      "I001:775f59225bd680deee41": 1,
-      "I001:a9c67c2a31d1e66d390b": 3,
-      "I001:c9b50622c21b3ba27f63": 1
     },
     "backend/tests/test_collection_queue_calendar.py": {
       "F401:2a3bf02714d39fde7e2d": 1,
@@ -2237,7 +1940,6 @@
       "E702:1f3fe665fe1a72b3387f": 2,
       "E702:1fdddaae3bf753273a7d": 4,
       "E702:25c4caaecd83371194de": 3,
-      "E702:35a3c262b8c31893755d": 1,
       "E702:3807b2e581de9d425b8a": 1,
       "E702:3acb16a24dc30ea01778": 2,
       "E702:40c2311dd4ad2f631443": 1,
@@ -2245,7 +1947,6 @@
       "E702:41cdc68ca0081013c53b": 2,
       "E702:489ae6d2b4d160023892": 1,
       "E702:4beb6beda0f2a110c303": 1,
-      "E702:568d209e2155202262b9": 1,
       "E702:67ee2ae4280df60522d6": 3,
       "E702:691eed7fde93113aa24d": 2,
       "E702:74fdfb2181ced9af6582": 1,
@@ -2281,9 +1982,6 @@
       "I001:8d5b2ab51c417144a902": 1,
       "I001:cda233262796ba1cb134": 1,
       "I001:e82ccaa405b22d11d5f2": 1
-    },
-    "backend/tests/test_poll_collection_calendar.py": {
-      "I001:48650b19bb2c1a26a32d": 1
     },
     "backend/tests/test_public_collection_publication.py": {
       "E701:13e1449f4f1f0d1ca58f": 1,
@@ -2398,65 +2096,6 @@
     "backend/tests/test_sentiment_api.py": {
       "I001:4825e411713cde14b144": 1
     },
-    "backend/tests/test_social.py": {
-      "F841:3bfdc887fd8a0ad9c092": 1,
-      "I001:d4208c60e5b415806689": 1
-    },
-    "backend/tests/test_social_browser.py": {
-      "I001:716fbe1d4171e065883b": 1,
-      "I001:96372e4af67bf0b1825e": 1,
-      "I001:e7fa38b6a63c55785057": 1,
-      "I001:e82ccaa405b22d11d5f2": 1
-    },
-    "backend/tests/test_social_channels.py": {
-      "I001:36c50682407ac4b4f7eb": 1
-    },
-    "backend/tests/test_social_cube_metadata.py": {
-      "I001:5bd2a8e0808451796556": 1
-    },
-    "backend/tests/test_social_cube_sources.py": {
-      "I001:2c1674f05bd32e01d3fa": 1
-    },
-    "backend/tests/test_social_cubes.py": {
-      "B905:2a09bef08e53bdcaaa76": 1,
-      "I001:2c1674f05bd32e01d3fa": 1
-    },
-    "backend/tests/test_social_images.py": {
-      "E701:1d8b0191e03d275d671c": 2,
-      "E701:408165942e214fe3cb73": 1,
-      "E701:6de533055532b94c0ef8": 1,
-      "E701:73967b3364315624e879": 2,
-      "E701:a38aa7f887ebda0bd586": 1,
-      "E702:10ab1929f2aeed546e87": 2,
-      "E702:40bdf514ed754fd40289": 2,
-      "E702:57d32179e04c61d390e5": 3,
-      "E702:c68572123a475e80bd1b": 1,
-      "F401:5fec480d3c3818e96aa5": 1,
-      "F401:cae5de74bab0d472d27f": 1,
-      "F811:03b475469f0c54a6dc58": 1,
-      "F811:3bc5700fe0b176773857": 1,
-      "F811:410617f53bae7855854b": 1,
-      "F811:5c6aef468ffe9a462514": 1,
-      "F811:690cfcf674acbba91dd4": 1,
-      "F811:7b9c0994a403e4757631": 1,
-      "F811:8b0dc27188e6e11e5324": 1,
-      "F811:a8b23d72befa422d86d3": 1,
-      "F811:f758037a1c90f0fac928": 1,
-      "I001:a5a400cc3e66d4eba90d": 1
-    },
-    "backend/tests/test_social_notification_order.py": {
-      "B905:6429ef0fc27e9e6f2e02": 1,
-      "I001:2c1674f05bd32e01d3fa": 1
-    },
-    "backend/tests/test_social_outcomes.py": {
-      "I001:b2db498b0d64d5199544": 1
-    },
-    "backend/tests/test_social_polling_config.py": {
-      "I001:70e5ed5af94d8844935b": 1
-    },
-    "backend/tests/test_social_resume.py": {
-      "I001:2c1674f05bd32e01d3fa": 1
-    },
     "backend/tests/test_source_diagnostic_logging.py": {
       "I001:219606c78b40209fff21": 1,
       "I001:500da9ca03aa4afb3236": 1,
@@ -2489,14 +2128,12 @@
       "E702:3e8783ea1e5af8e0f991": 1,
       "E702:3ea0db584e45d4a860f2": 1,
       "E702:4da5cb5d8b4b6d3c7642": 1,
-      "E702:a13aa5669e29f9afe21a": 1,
       "E702:c823a42f32d0e5b89569": 1,
       "E702:cb4b49e25a2b67b01f14": 1,
-      "E702:ce4ef00734c468032993": 2,
       "E702:e30f7df7fab8cdc33d0c": 1,
       "E702:fd3bc00ff2c0dda3dcab": 1,
       "I001:2c1674f05bd32e01d3fa": 1,
-      "I001:48650b19bb2c1a26a32d": 3,
+      "I001:48650b19bb2c1a26a32d": 2,
       "I001:70e5ed5af94d8844935b": 1
     },
     "backend/tests/test_system_database_adapters.py": {
@@ -2518,20 +2155,6 @@
       "I001:ce6b2f8526f21345b19f": 1
     },
     "backend/tests/test_system_integrations.py": {
-      "E701:27ddc28e5bb908669695": 1,
-      "E701:a70c45d36d0e2bdd1c90": 3,
-      "E701:bc0161cd98aab1531a7e": 1,
-      "E701:e90955bf21da58a2df49": 2,
-      "E701:ed76f9b6db3a7700a811": 1,
-      "E702:2646f06c71e326ae545b": 1,
-      "E702:30428b392a008b27243e": 1,
-      "E702:4745137b3a722a609c1e": 1,
-      "E702:55aa3c92fa1772b8eda5": 1,
-      "E702:6f2211944b69f719c677": 1,
-      "E702:8ad953b020516653e56b": 3,
-      "E702:a341553e205181a31c41": 1,
-      "E702:a41e59ed6b34bcae4e61": 1,
-      "E702:f35433a428ec7cf211cd": 1,
       "I001:716fbe1d4171e065883b": 1,
       "I001:c91f73a3a517f07ef15c": 1,
       "I001:e219930b659a6b1a1f80": 1
@@ -2668,17 +2291,11 @@
       "F811:fd2c780e25653a4b3c22": 1,
       "I001:500da9ca03aa4afb3236": 1
     },
-    "backend/tests/test_weibo_repost_filter.py": {
-      "I001:f8352e976ea61195ff5b": 1
-    },
     "backend/tests/test_windows_job.py": {
       "I001:594e609861e432806c36": 1
     },
     "backend/tests/test_worker_diagnostics.py": {
       "I001:5a185032e7c6e08a194d": 1
-    },
-    "backend/tests/test_xueqiu_diagnostic.py": {
-      "I001:416a0385869c8640f699": 1
     },
     "collectors/ETF分类去重_研究版.py": {
       "I001:2f5143689e9a68a92730": 1
@@ -2891,29 +2508,6 @@
       "F401:cad3f488d1f501702143": 1,
       "I001:2f5143689e9a68a92730": 1
     },
-    "scripts/check_social_browser.py": {
-      "E402:7b60f28e7e2d613a61be": 1,
-      "E402:88e9fbc16e842343569e": 1,
-      "E402:c9bda65d0b2bc506bda6": 1,
-      "I001:96372e4af67bf0b1825e": 1,
-      "I001:e219930b659a6b1a1f80": 1
-    },
-    "scripts/check_xueqiu_browser.py": {
-      "E402:7b60f28e7e2d613a61be": 1,
-      "E402:832a3e581791e738ab56": 1,
-      "E402:d5863d676469edc1e1db": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:ec14e36a9c54eea0b9ca": 1,
-      "I001:716fbe1d4171e065883b": 1
-    },
-    "scripts/check_xueqiu_response.py": {
-      "E402:5683f50065c5a988f255": 1,
-      "E402:7b60f28e7e2d613a61be": 1,
-      "E402:dcfeb942bb07abc7dd56": 1,
-      "E402:e9cd0d63c94bc6416d93": 1,
-      "I001:716fbe1d4171e065883b": 1,
-      "I001:e7fa38b6a63c55785057": 1
-    },
     "scripts/configure_database.py": {
       "E402:28c92c4d10c549cd0555": 1,
       "I001:81bad7c6cc7b77829fb1": 1
@@ -2931,15 +2525,11 @@
       "E402:b2e4771a31a07f4291e8": 1,
       "I001:81bad7c6cc7b77829fb1": 1
     },
-    "scripts/install_social_browser.py": {
-      "I001:96372e4af67bf0b1825e": 1
-    },
     "scripts/prune_collection_history.py": {
       "I001:e219930b659a6b1a1f80": 1,
       "I001:fa785c381480a482ffc9": 1
     },
     "scripts/refresh_cache.py": {
-      "E402:17868baf346216c53571": 1,
       "E402:28a3a58b07b4e906ab5e": 1,
       "E402:7b60f28e7e2d613a61be": 1,
       "E402:90d0dad7e5c1866b63f0": 1,
@@ -2972,8 +2562,6 @@
     "backend/app/api/routes/ownership.py",
     "backend/app/api/routes/personal_holdings.py",
     "backend/app/api/routes/sentiment.py",
-    "backend/app/api/routes/social.py",
-    "backend/app/api/routes/social_browser.py",
     "backend/app/api/routes/system_configuration.py",
     "backend/app/api/routes/valuation_ruler.py",
     "backend/app/core/append_sync.py",
@@ -3087,13 +2675,6 @@
     "backend/app/services/public_publication.py",
     "backend/app/services/safe_env.py",
     "backend/app/services/sentiment.py",
-    "backend/app/services/social.py",
-    "backend/app/services/social_browser.py",
-    "backend/app/services/social_cube_sources.py",
-    "backend/app/services/social_cubes.py",
-    "backend/app/services/social_images.py",
-    "backend/app/services/social_notifications.py",
-    "backend/app/services/social_sources.py",
     "backend/app/services/source_keys.py",
     "backend/app/services/system_configuration.py",
     "backend/app/services/system_integrations.py",
@@ -3116,7 +2697,6 @@
     "backend/tests/test_batch_index_history.py",
     "backend/tests/test_breadth_api.py",
     "backend/tests/test_breadth_collector.py",
-    "backend/tests/test_browser_diagnostic.py",
     "backend/tests/test_cache.py",
     "backend/tests/test_cache_append.py",
     "backend/tests/test_cache_errors.py",
@@ -3140,7 +2720,6 @@
     "backend/tests/test_ci_shard.py",
     "backend/tests/test_collection_calendar.py",
     "backend/tests/test_collection_failure_isolation.py",
-    "backend/tests/test_collection_notifications.py",
     "backend/tests/test_collection_outcome_history.py",
     "backend/tests/test_collection_outcome_logs.py",
     "backend/tests/test_collection_outcomes.py",
@@ -3259,7 +2838,6 @@
     "backend/tests/test_ownership_repair_cli.py",
     "backend/tests/test_ownership_sync.py",
     "backend/tests/test_personal_holdings.py",
-    "backend/tests/test_poll_collection_calendar.py",
     "backend/tests/test_public_collection_publication.py",
     "backend/tests/test_recovered_joinquant_history.py",
     "backend/tests/test_release_retention.py",
@@ -3272,24 +2850,12 @@
     "backend/tests/test_selection_history_archive.py",
     "backend/tests/test_sentiment_api.py",
     "backend/tests/test_sentiment_collector.py",
-    "backend/tests/test_social.py",
-    "backend/tests/test_social_browser.py",
-    "backend/tests/test_social_channels.py",
-    "backend/tests/test_social_cube_metadata.py",
-    "backend/tests/test_social_cube_sources.py",
-    "backend/tests/test_social_cubes.py",
-    "backend/tests/test_social_images.py",
-    "backend/tests/test_social_notification_order.py",
-    "backend/tests/test_social_outcomes.py",
-    "backend/tests/test_social_polling_config.py",
-    "backend/tests/test_social_resume.py",
     "backend/tests/test_source_diagnostic_logging.py",
     "backend/tests/test_source_keys.py",
     "backend/tests/test_system_config_service_paths.py",
     "backend/tests/test_system_configuration.py",
     "backend/tests/test_system_database_adapters.py",
     "backend/tests/test_system_database_runtime.py",
-    "backend/tests/test_system_integrations.py",
     "backend/tests/test_system_runtime.py",
     "backend/tests/test_valuation_incremental_sync.py",
     "backend/tests/test_valuation_missing_pe.py",
@@ -3297,11 +2863,8 @@
     "backend/tests/test_valuation_ruler_import.py",
     "backend/tests/test_valuation_ruler_source.py",
     "backend/tests/test_valuation_sync_checkpoint.py",
-    "backend/tests/test_weibo_repost_filter.py",
     "backend/tests/test_windows_job.py",
     "backend/tests/test_worker_diagnostics.py",
-    "backend/tests/test_xueqiu_browser_diagnostic.py",
-    "backend/tests/test_xueqiu_diagnostic.py",
     "collectors/ETF分类去重_研究版.py",
     "collectors/ETF动量热度_数据库版.py",
     "collectors/ETF历史补采_聚宽研究版.py",
@@ -3325,14 +2888,10 @@
     "collectors/行业动量计算_数据库版.py",
     "collectors/高股息选股_数据库版.py",
     "scripts/check_database.py",
-    "scripts/check_social_browser.py",
-    "scripts/check_xueqiu_browser.py",
-    "scripts/check_xueqiu_response.py",
     "scripts/configure_database.py",
     "scripts/deploy.py",
     "scripts/deployment_impact.py",
     "scripts/dev.py",
-    "scripts/install_social_browser.py",
     "scripts/prune_collection_history.py",
     "scripts/refresh_cache.py",
     "scripts/repair_ownership_classification.py",

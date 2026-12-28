@@ -262,7 +262,6 @@ def test_split_api_readiness_is_local_and_existing_health_remains_liveness(
         cache_enabled=False,
         etf_collection_enabled=False,
         market_collection_worker_enabled=False,
-        social_worker_enabled=False,
         margin_worker_enabled=False,
         growth_dividend_worker_enabled=False,
         valuation_ruler_worker_enabled=False,

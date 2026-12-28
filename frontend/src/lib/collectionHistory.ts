@@ -27,7 +27,7 @@ export function collectionHistoryModule(
   if (page === 'commodities')
     return params.get('instrument') === 'cci' ? 'commodities-cci' : 'commodities-a00'
   if (page === 'personal-holdings') return admin ? page : null
-  // ETF uses its richer native run journal; social views have separate source panels.
+  // ETF uses its richer native run journal.
   return direct.has(page) ? page : null
 }
 export function collectionHistoryText(record: CollectionHistoryEntry) {

@@ -190,10 +190,10 @@ def test_permanent_purge_is_per_module_and_preserves_active_archive_duplicates(t
     retain_history(settings, apply=True, confirmed=True)
     restore_history(settings, apply=True, confirmed=True)
     for i in range(6):
-        record_outcome(settings, 'social-weibo', run_key=str(i), outcome='failed', trigger='manual',
+        record_outcome(settings, 'margin-guarantee', run_key=str(i), outcome='failed', trigger='manual',
                        finished_at=f'2026-11-18T01:00:0{i}+00:00')
     purge_history(settings, apply=True, confirmed=True)
     with database(settings) as db:
         counts = dict(db.execute('SELECT module,count(*) FROM results GROUP BY module'))
-        assert counts == {'etf-shares':5, 'social-weibo':5}
+        assert counts == {'etf-shares':5, 'margin-guarantee':5}
         assert db.execute('SELECT count(*) FROM results_archive').fetchone()[0] == 0

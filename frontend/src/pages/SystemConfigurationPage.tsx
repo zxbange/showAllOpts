@@ -115,6 +115,10 @@ function Editor() {
           token: integrationDraft.telegram_token ?? null,
           chat_id: integrationDraft.telegram_chat_id ?? null,
         },
+        feishu: {
+          webhook: integrationDraft.feishu_webhook ?? null,
+          secret: integrationDraft.feishu_secret ?? null,
+        },
       },
     }
     try {
@@ -148,7 +152,7 @@ function Editor() {
           <a href="#settings-runtime">运行参数</a>
           <a href="#settings-credentials">接口凭证</a>
           <a href="#settings-database">数据库</a>
-          <a href="#settings-notifications">社交通知</a>
+          <a href="#settings-notifications">通知测试</a>
         </nav>
       </PageHeader>
       <CalendarNotice />
@@ -209,6 +213,16 @@ function Editor() {
                     key: 'telegram_chat_id',
                     label: 'Telegram 接收会话编号',
                     saved: config.integrations?.telegram.chat_id_set,
+                  },
+                  {
+                    key: 'feishu_webhook',
+                    label: '飞书 Webhook',
+                    saved: config.integrations?.feishu?.webhook_set,
+                  },
+                  {
+                    key: 'feishu_secret',
+                    label: '飞书签名密钥',
+                    saved: config.integrations?.feishu?.secret_set,
                   },
                 ].map((item) => (
                   <label key={item.key}>
@@ -333,6 +347,9 @@ function Editor() {
       <SystemNotificationConfiguration
         telegramConfigured={
           !!config?.integrations?.telegram.token_set && !!config?.integrations?.telegram.chat_id_set
+        }
+        feishuConfigured={
+          !!config?.integrations?.feishu?.webhook_set && !!config?.integrations?.feishu?.secret_set
         }
       />
     </div>

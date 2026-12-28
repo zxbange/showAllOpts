@@ -79,7 +79,7 @@ it.each([
   ['missing', false, 'unknown'],
   ['success', true, 'unknown'],
 ] as const)(
-  'groups the latest social outcomes into one light: %s, unavailable=%s',
+  'groups the latest commodity outcomes into one light: %s, unavailable=%s',
   (outcome, unavailable, tone) => {
     const item = {
       outcome: 'success' as const,
@@ -91,11 +91,11 @@ it.each([
         value={{
           data: {
             items: {
-              'social-weibo': item,
+              'commodities-a00': item,
               ...(outcome === 'missing'
                 ? {}
                 : {
-                    'social-xueqiu':
+                    'commodities-cci':
                       outcome === 'running' ? { ...item, running: true } : { ...item, outcome },
                   }),
             },
@@ -106,20 +106,20 @@ it.each([
         <MemoryRouter>
           <ModuleSwitch
             tabs
-            label="博主监控"
+            label="大宗商品"
             items={[
               {
                 id: 'feed',
-                name: '最新动态',
-                description: '动态',
+                name: '报价',
+                description: '报价',
                 icon: Coins,
-                collectionKey: 'social-feed',
+                collectionKey: 'combined-commodities',
                 collectionMembers: [
-                  { key: 'social-weibo', name: '微博' },
-                  { key: 'social-xueqiu', name: '雪球' },
+                  { key: 'commodities-a00', name: 'A00' },
+                  { key: 'commodities-cci', name: 'CCI' },
                 ],
               },
-              { id: 'settings', name: '平台登录', description: '登录', icon: Coins },
+              { id: 'settings', name: '配置', description: '登录', icon: Coins },
             ]}
           />
         </MemoryRouter>
@@ -127,10 +127,10 @@ it.each([
     )
     expect(html.match(/data-collection-key=/g)).toHaveLength(1)
     expect(html).toContain(
-      `<strong>最新动态<span class="collection-outcome collection-outcome--${tone}"`,
+      `<strong>报价<span class="collection-outcome collection-outcome--${tone}"`,
     )
-    expect(html).toContain('data-collection-key="social-feed"')
-    expect(html).toMatch(/aria-label="微博：[^"]+；雪球：[^"]+"/)
-    expect(html).toContain('<strong>平台登录</strong>')
+    expect(html).toContain('data-collection-key="combined-commodities"')
+    expect(html).toMatch(/aria-label="A00：[^"]+；CCI：[^"]+"/)
+    expect(html).toContain('<strong>配置</strong>')
   },
 )

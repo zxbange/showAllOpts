@@ -7,7 +7,7 @@ import httpx
 import pymysql
 import pytest
 
-from app.services import database_sources, social_notifications
+from app.services import database_sources, notification_transport
 
 
 def test_database_source_logs_original_stage_code_without_config(monkeypatch, caplog):
@@ -27,9 +27,9 @@ def test_database_source_logs_original_stage_code_without_config(monkeypatch, ca
 def test_notification_logs_status_without_webhook_or_payload(monkeypatch, caplog):
     webhook = 'https://open.feishu.cn/open-apis/bot/v2/hook/private-webhook-id-123456789'
     response = httpx.Response(403, json={'code': 19021, 'msg': 'private-body'})
-    monkeypatch.setattr(social_notifications.httpx, 'Client', lambda **kwargs: nullcontext(SimpleNamespace(post=lambda *args, **kwargs: response)))
-    with caplog.at_level(logging.WARNING), pytest.raises(social_notifications.NotificationError):
-        social_notifications.send_feishu(webhook, 'private-secret', 'private-content')
+    monkeypatch.setattr(notification_transport.httpx, 'Client', lambda **kwargs: nullcontext(SimpleNamespace(post=lambda *args, **kwargs: response)))
+    with caplog.at_level(logging.WARNING), pytest.raises(notification_transport.NotificationError):
+        notification_transport.send_feishu(webhook, 'private-secret', 'private-content')
     assert 'http_status=403' in caplog.text and 'provider_code=19021' in caplog.text
     assert not any(value in caplog.text for value in (webhook, 'private-secret', 'private-content', 'private-body'))
 

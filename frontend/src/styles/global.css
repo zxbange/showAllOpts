@@ -1812,6 +1812,6 @@ summary:focus-visible {
 .main-content tbody tr:hover {
   background: var(--surface);
 }
-.main-content :is(.panel, .social-panel, .account-panel, .holdings-card, .commodity-panel) {
+.main-content :is(.panel, .account-panel, .holdings-card, .commodity-panel) {
   border-color: var(--border);
 }

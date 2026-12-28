@@ -92,10 +92,7 @@ function CollectionHistoryContent({ moduleKey, title }: { moduleKey: string; tit
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const { data } = useContext(CollectionOutcomeContext)
-  const latest =
-    moduleKey === 'social-feed'
-      ? `${data.items['social-weibo']?.finished_at}/${data.items['social-xueqiu']?.finished_at}`
-      : `${data.items[moduleKey]?.finished_at}/${data.items[moduleKey]?.outcome}/${data.items[moduleKey]?.publication_recovered_at}`
+  const latest = `${data.items[moduleKey]?.finished_at}/${data.items[moduleKey]?.outcome}/${data.items[moduleKey]?.publication_recovered_at}`
   useEffect(
     () =>
       pollCollectionHistory(
@@ -107,11 +104,7 @@ function CollectionHistoryContent({ moduleKey, title }: { moduleKey: string; tit
           setLoading(false)
         },
         () => {
-          setError(
-            moduleKey === 'social-feed'
-              ? '微博 / 雪球记录未能全部读取，无法确认合并的最近 5 次记录'
-              : '暂时无法读取最新采集记录',
-          )
+          setError('暂时无法读取最新采集记录')
           setLoading(false)
         },
       ),

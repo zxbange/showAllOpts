@@ -8,7 +8,7 @@ it('selects the current source, not a neighboring tab or aggregated result', () 
   expect(collectionHistoryModule('/dividend-selection', '?method=bank')).toBe('dividend-selection')
   expect(collectionHistoryModule('/industry-momentum/industries/1', '')).toBe('industry-momentum')
 })
-it('never queries history from overview, management pages, or duplicate ETF/social panels', () => {
+it('never queries history from overview, management pages, or duplicate ETF panels or retired routes', () => {
   for (const path of ['/', '/system-configuration', '/account', '/social-monitor', '/etf-shares'])
     expect(collectionHistoryModule(path, '')).toBeNull()
   expect(collectionHistoryModule('/personal-holdings', '')).toBeNull()

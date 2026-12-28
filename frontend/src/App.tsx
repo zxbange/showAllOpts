@@ -20,10 +20,6 @@ const CommoditiesPage = lazy(() =>
   import('./pages/CommoditiesPage').then((m) => ({ default: m.CommoditiesPage })),
 )
 
-const SocialMonitorPage = lazy(() =>
-  import('./pages/SocialMonitorPage').then((m) => ({ default: m.SocialMonitorPage })),
-)
-
 const OwnershipPage = lazy(() =>
   import('./pages/OwnershipPage').then((m) => ({ default: m.OwnershipPage })),
 )
@@ -120,14 +116,6 @@ export default function App() {
               }
             />
             <Route path="personal-holdings" element={<PersonalHoldingsPage />} />
-            <Route
-              path="social-monitor"
-              element={
-                <Suspense fallback={<LoadingState />}>
-                  <SocialMonitorPage />
-                </Suspense>
-              }
-            />
             <Route
               path="institution-ownership"
               element={

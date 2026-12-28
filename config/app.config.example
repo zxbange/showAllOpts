@@ -1,17 +1,12 @@
 # Local: backend/.env. Production: config/app.config in the project root.
 # Set APP_ENV_FILE in the process environment, NOT inside this file.
 APP_NAME=ShowAllOpts API
-# Background polling for the social monitor; all pages require site login.
-SOCIAL_WORKER_ENABLED=true
 # 中证两融担保比例独立采集，每天北京时间21:00；启动不立即下载。
 MARGIN_WORKER_ENABLED=true
 # 奶牛股：北京时间每月最后自然日21:00依次更新3/5/10年结果
 CASH_COW_WORKER_ENABLED=true
 # 创红比：首次启动后台回填；交易日北京时间18:00更新当天并补齐历史缺口。
 GROWTH_DIVIDEND_WORKER_ENABLED=true
-# Server-side QR login requires an administrator session.
-SOCIAL_BROWSER_CHANNEL=
-SOCIAL_BROWSER_HEADLESS=true
 DB_HOST=127.0.0.1
 DB_PORT=3306
 DB_NAME=your_database
@@ -66,3 +61,7 @@ TELEGRAM_BOT_TOKEN=
 
 # Managed by the administrator system configuration page; never commit real credentials.
 TELEGRAM_CHAT_ID=
+
+# Managed by the administrator system configuration page; keep credentials private.
+FEISHU_WEBHOOK=
+FEISHU_SECRET=
