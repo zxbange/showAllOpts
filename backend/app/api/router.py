@@ -7,8 +7,6 @@ from app.api.routes.margin_guarantee import router as margin_guarantee_router
 from app.api.routes.growth_dividend import router as growth_dividend_router
 from app.api.routes.red_bond_spread import router as red_bond_spread_router
 from app.api.routes.valuation_ruler import router as valuation_ruler_router
-from app.api.routes.social import router as social_router
-from app.api.routes.social_browser import router as social_browser_router
 from app.api.routes.ownership import router as ownership_router
 from fastapi import APIRouter
 from app.api.routes.etf_heat import router as etf_heat_router
@@ -32,8 +30,6 @@ router.include_router(system_configuration_router)
 router.include_router(commodities_router)
 router.include_router(cash_cow_router)
 router.include_router(personal_holdings_router)
-router.include_router(social_router)
-router.include_router(social_browser_router)
 router.include_router(ownership_router)
 router.include_router(momentum_router)
 router.include_router(crowding_router)
@@ -112,9 +108,4 @@ def modules():
     }, {'id': 'institution-ownership', 'name': '个股机构持仓', 'description': '机构披露持仓、股东户数与社保新进。', 'path': '/institution-ownership', 'status': 'available'}]}
 
 
-    catalogue['modules'].append({
-        'id': 'social-monitor', 'name': '博主动态监控',
-        'description': '管理微博、雪球监控用户，通过 Telegram 或飞书接收动态。',
-        'path': '/social-monitor', 'status': 'available',
-    })
     return catalogue

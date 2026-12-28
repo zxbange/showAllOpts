@@ -34,8 +34,6 @@ def default_schedules(settings, *, legacy=True, warnings=None):
         'cci': daily('21:00'),
         'earnings_selection': daily('23:00', getattr(settings, 'cash_cow_worker_enabled', True)),
         'holdings': dict(enabled=False, start='09:25', end='15:10', interval_seconds=15, table=''),
-        'social': dict(enabled=False, start='07:00', end='24:00', min_interval_minutes=10, max_interval_minutes=16),
-        'social_cubes': dict(enabled=True, start='09:00', end='15:00'),
     }
     for key in ('red_bond_spread', 'etf', 'margin', 'commodities', 'growth_dividend', 'market', 'valuation_ruler', 'cci', 'earnings_selection'):
         result[key]['telegram_notify'] = key == 'red_bond_spread'
@@ -120,16 +118,6 @@ def _legacy_preferences(settings, result, warnings=None):
                     result[key]['enabled'] = bool(old.get('enabled')) and getattr(settings, 'market_collection_worker_enabled', True)
         except Exception:
             failed(key, label)
-    path = settings.log_path / 'social' / 'monitor.sqlite3'
-    if path.exists():
-        try:
-            with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
-                row = db.execute('SELECT payload FROM config WHERE id=1').fetchone()
-            if row:
-                old = json.loads(row[0])
-                result['social'].update(enabled=bool(old.get('enabled')), min_interval_minutes=old.get('interval_min', 600) / 60, max_interval_minutes=old.get('interval_max', 960) / 60)
-        except Exception:
-            failed('social', '社交监控')
 
 class SystemConfiguration:
     def __init__(self, settings):
@@ -182,6 +170,9 @@ class SystemConfiguration:
                 raise ValueError()
             from app.services.system_integrations import integration_defaults
             result.setdefault('integrations', integration_defaults(self.settings))
+            result['integrations'].setdefault('feishu', integration_defaults(self.settings)['feishu'])
+            for retired in ('social', 'social_cubes'):
+                result['schedules'].pop(retired, None)
             from app.services.system_runtime import default_runtime
             result.setdefault('runtime', default_runtime(self.settings))
             if 'earnings_selection' not in result['schedules']:
@@ -331,10 +322,6 @@ class SystemConfiguration:
                     raise SystemConfigurationError('持仓表名格式无效')
                 if value['enabled'] and not value['table']:
                     raise SystemConfigurationError('启用持仓监控前请填写持仓表名')
-            if name == 'social':
-                lo, hi = value['min_interval_minutes'], value['max_interval_minutes']
-                if type(lo) not in (int, float) or type(hi) not in (int, float) or not 1 <= lo < hi <= 1440:
-                    raise SystemConfigurationError('社交轮询周期须为1至1440分钟且上限大于下限')
         from app.services.system_integrations import validate_integrations
         integrations = validate_integrations(body.get('integrations'), previous.get('integrations', {}))
         from app.services.system_runtime import validate_runtime, default_runtime

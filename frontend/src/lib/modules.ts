@@ -55,16 +55,6 @@ export const individualModules: ResearchModule[] = [
     tone: 'gold',
   },
   {
-    id: 'social-monitor',
-    name: '博主动态监控',
-    path: '/social-monitor',
-    category: '动态观察',
-    description: '监控微博、雪球动态与组合调仓，可推送至 Telegram 和飞书。',
-    tags: ['微博', '雪球', 'Telegram', '飞书'],
-    icon: Users,
-    tone: 'jade',
-  },
-  {
     id: 'institution-ownership',
     name: '个股机构持仓',
     path: '/institution-ownership',
@@ -263,8 +253,5 @@ export const researchModules: ResearchModule[] = individualModules
 const navigationFirst = ['etf-shares', 'industry-momentum', 'microcap-temperature']
 export const navigationModules = [
   ...navigationFirst.flatMap((id) => researchModules.filter((module) => module.id === id)),
-  ...researchModules.filter(
-    (module) => !navigationFirst.includes(module.id) && module.id !== 'social-monitor',
-  ),
-  ...researchModules.filter((module) => module.id === 'social-monitor'),
+  ...researchModules.filter((module) => !navigationFirst.includes(module.id)),
 ]

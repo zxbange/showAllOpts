@@ -21,7 +21,7 @@ class OutcomeUnavailable(RuntimeError):
 MODULES = ('red-bond-spread', 'etf-shares', 'market-sentiment', 'market-crowding', 'growth-dividend',
            'margin-guarantee', 'valuation-ruler', 'commodities-a00', 'commodities-cci',
            'cash-cow', 'cash-cow-3', 'cash-cow-5', 'cash-cow-10', 'dividend-selection',
-           'social-weibo', 'social-xueqiu', 'social-cubes', 'industry-momentum',
+           'industry-momentum',
            'microcap-temperature', 'microcap-breadth', 'etf-momentum', 'institution-ownership', 'personal-holdings')
 SYNC_MODULES = frozenset(('industry-momentum', 'microcap-temperature', 'microcap-breadth',
                          'etf-momentum', 'institution-ownership', 'personal-holdings'))

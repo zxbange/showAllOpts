@@ -50,7 +50,7 @@ describe('national team ETF navigation', () => {
       ['动量观察', '/industry-momentum'],
       ['微盘观察', '/microcap-temperature'],
     ])
-    expect(researchModules).toHaveLength(7)
+    expect(researchModules).toHaveLength(6)
     expect(overview[0].searchTerms).toEqual(
       expect.arrayContaining(['国家队动态', 'ETF份额', '流通市值', '抱团拥挤度', 'EMA 参考']),
     )
@@ -77,7 +77,7 @@ describe('cash cow performance navigation', () => {
       tags: group.labels,
     })
     expect(overview[0].searchTerms).toEqual(expect.arrayContaining(['奶牛股', '高股息选股']))
-    expect(researchModules).toHaveLength(7)
+    expect(researchModules).toHaveLength(6)
     expect(navigationModules.map((module) => [module.name, module.path])).toEqual([
       ['市场情绪', '/etf-shares'],
       ['动量观察', '/industry-momentum'],
@@ -85,7 +85,6 @@ describe('cash cow performance navigation', () => {
       ['大宗商品', '/commodities'],
       ['个股机构持仓', '/institution-ownership'],
       ['业绩选股', '/cash-cow'],
-      ['博主动态监控', '/social-monitor'],
     ])
   })
 })

@@ -144,9 +144,9 @@ def test_explicit_clear_survives_reload_and_no_secret_in_public(tmp_path):
     body['integrations'] = {'asharehub': {'token': 'key-123'}, 'telegram': {'token': 'tg-123', 'chat_id': 'chat-123'}}
     config.save(body)
     cleared = form(config)
-    cleared['integrations'] = {'asharehub': {'token': ''}, 'telegram': {'token': '', 'chat_id': ''}}
+    cleared['integrations'] = {'asharehub': {'token': ''}, 'telegram': {'token': '', 'chat_id': ''}, 'feishu': {'webhook': '', 'secret': ''}}
     config.save(cleared)
-    assert config.load()['integrations'] == {'asharehub': {'token': ''}, 'tushare': {'token': ''}, 'telegram': {'token': '', 'chat_id': ''}}
+    assert config.load()['integrations'] == {'asharehub': {'token': ''}, 'tushare': {'token': ''}, 'telegram': {'token': '', 'chat_id': ''}, 'feishu': {'webhook': '', 'secret': ''}}
     assert 'key-123' not in json.dumps(config.public())
     assert dotenv_values(path)['TELEGRAM_CHAT_ID'] == ''
 
@@ -240,7 +240,7 @@ def test_explicit_legacy_credential_is_written_even_when_effective_value_matches
     path, settings = configured(tmp_path)
     config = SystemConfiguration(settings)
     from app.services import system_integrations
-    monkeypatch.setattr(system_integrations, '_legacy_telegram', lambda settings: {'token': 'legacy-test', 'chat_id': ''})
+    monkeypatch.setattr(system_integrations, '_legacy_notifications', lambda settings: {'token': 'legacy-test', 'chat_id': '', 'feishu_webhook': '', 'feishu_secret': ''})
     body = form(config)
     body['integrations'] = {'telegram': {'token': 'legacy-test'}}
     config.save(body)
@@ -264,3 +264,20 @@ def test_api_conflict_logs_safe_reason_and_keeps_file_unchanged(tmp_path, caplog
     assert caught.value.detail in caplog.text
     assert 'never-log-private-token' not in caplog.text
     assert path.read_bytes() == before
+
+def test_feishu_credentials_save_and_clear_without_overwriting_other_config(tmp_path):
+    path, settings = configured(tmp_path)
+    config = SystemConfiguration(settings)
+    body = form(config)
+    webhook = 'https://open.feishu.cn/open-apis/bot/v2/hook/synthetic-test-hook'
+    body['integrations'] = {'feishu': {'webhook': webhook, 'secret': 'private-test-signature'}}
+    result = config.save(body)
+    assert result['integrations']['feishu'] == {'webhook_set': True, 'secret_set': True}
+    assert 'private-test-signature' not in json.dumps(result)
+    assert dotenv_values(path)['FEISHU_WEBHOOK'] == webhook
+    assert dotenv_values(path)['FEISHU_SECRET'] == 'private-test-signature'
+    clear = form(config)
+    clear['integrations'] = {'feishu': {'webhook': '', 'secret': ''}}
+    config.save(clear)
+    assert dotenv_values(path)['FEISHU_WEBHOOK'] == ''
+    assert dotenv_values(path)['FEISHU_SECRET'] == ''

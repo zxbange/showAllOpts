@@ -100,7 +100,6 @@ def test_supervised_two_roles_reject_mixed_release_and_recover(tmp_path, engine)
         cache_enabled=False,
         etf_collection_enabled=False,
         market_collection_worker_enabled=False,
-        social_worker_enabled=False,
         margin_worker_enabled=False,
         growth_dividend_worker_enabled=False,
         valuation_ruler_worker_enabled=False,

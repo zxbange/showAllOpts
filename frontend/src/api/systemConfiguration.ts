@@ -13,8 +13,6 @@ export type TaskConfiguration = {
   end?: string
   interval_seconds?: number
   table?: string
-  min_interval_minutes?: number
-  max_interval_minutes?: number
 }
 export type SystemConfiguration = {
   runtime?: RuntimeConfiguration
@@ -36,6 +34,7 @@ export type SystemConfiguration = {
     asharehub: { token_set: boolean }
     tushare?: { token_set: boolean }
     telegram: { token_set: boolean; chat_id_set: boolean }
+    feishu?: { webhook_set: boolean; secret_set: boolean }
   }
 }
 export async function systemConfigurationRequest<T>(

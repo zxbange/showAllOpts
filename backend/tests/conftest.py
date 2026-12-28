@@ -17,7 +17,6 @@ def authenticated_domain_tests(request, monkeypatch):
     # exercise the same real session middleware after a test administrator logs in.
     if request.node.path.name in {
         'test_commodities.py', 'test_cci_coal.py', 'test_personal_holdings.py', 'test_accounts.py',
-        'test_social_browser.py',
     }:
         return
     from account_helpers import domain_session

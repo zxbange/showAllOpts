@@ -20,7 +20,7 @@ BASE = '/api/v1/margin-guarantee'
 def monitor(tmp_path, monkeypatch):
     monkeypatch.setattr(m, 'now', lambda: MOMENT)
     settings = Settings(_env_file=None, log_dir=tmp_path, margin_worker_enabled=False,
-                        cache_enabled=False, social_worker_enabled=False)
+                        cache_enabled=False)
     service = m.MarginGuarantee(settings, client_factory=lambda: nullcontext(object()), delay=0)
     yield service
     service.stop()
@@ -274,7 +274,7 @@ def test_running_lock_rejects_other_worker_and_cancel_visible_across_instances(m
 def test_api_lifespan_is_local_read_only_until_explicit_refresh(engine, tmp_path, monkeypatch):
     monkeypatch.setattr(m, 'now', lambda: MOMENT)
     settings = Settings(_env_file=None, log_dir=tmp_path, margin_worker_enabled=False,
-                        social_worker_enabled=False, cache_enabled=False)
+                        cache_enabled=False)
     calls = provider(monkeypatch, [])
     app = create_app(settings, engine)
     with TestClient(app) as client:

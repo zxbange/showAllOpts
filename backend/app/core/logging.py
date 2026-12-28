@@ -98,7 +98,7 @@ def logging_config(settings: Settings):
     directory = settings.log_path
     # Do not pass a database URL into logs. Also redact known values in driver errors.
     secrets = [settings.db_password.get_secret_value()]
-    secrets.append(settings.social_browser_login_key.get_secret_value())
+    secrets.extend([settings.feishu_webhook.get_secret_value(), settings.feishu_secret.get_secret_value()])
     secrets.append(settings.asharehub_api_key.get_secret_value())
     secrets.append(settings.tushare_token.get_secret_value())
     secrets.extend([settings.validation_admin_key.get_secret_value(), settings.validation_encryption_key.get_secret_value()])

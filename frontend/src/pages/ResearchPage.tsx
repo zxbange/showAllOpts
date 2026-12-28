@@ -352,9 +352,6 @@ function Audit() {
   )
 }
 const extraNames: Record<string, string> = {
-  'social-weibo': '微博',
-  'social-xueqiu': '雪球',
-  'social-cubes': '组合调仓',
   'personal-holdings': '个人持仓',
   'commodities-a00': 'A00 铝',
   'commodities-cci': 'CCI 动力煤',

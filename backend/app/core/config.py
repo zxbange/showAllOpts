@@ -83,17 +83,15 @@ class Settings(BaseSettings):
     tushare_token: SecretStr = SecretStr('')
     telegram_bot_token: SecretStr = SecretStr('')
     telegram_chat_id: SecretStr = SecretStr('')
+    feishu_webhook: SecretStr = SecretStr('')
+    feishu_secret: SecretStr = SecretStr('')
     etf_collection_writer_url: SecretStr = SecretStr('')
     etf_collection_lookback_days: int = Field(default=300, ge=1, le=1500)
     etf_collection_batch_days: int = Field(default=5, ge=1, le=20)
-    social_worker_enabled: bool = True
     margin_worker_enabled: bool = True
     growth_dividend_worker_enabled: bool = True
     valuation_ruler_worker_enabled: bool = True
     cash_cow_worker_enabled: bool = True
-    social_browser_login_key: SecretStr = SecretStr('')
-    social_browser_channel: str = ''
-    social_browser_headless: bool = True
     db_host: str = '127.0.0.1'
     db_port: int = Field(default=3306, ge=1, le=65535)
     db_name: str = 'showallopts'

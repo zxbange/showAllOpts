@@ -1,5 +1,6 @@
 """Administrator-only centralized configuration; credentials are write-only."""
 import logging
+from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from app.api.routes.accounts import require_admin
@@ -117,3 +118,22 @@ def save_with_locks(request, value):
                 if db.execute("SELECT 1 FROM manual_runs WHERE status='queued'").fetchone():
                     raise SystemConfigurationError('采集任务已排队，请完成或取消后修改数据库')
         return configuration.save(value)
+
+@router.post('/notification-test/{channel}')
+async def notification_test(channel: str, request: Request, user: Annotated[dict, Depends(require_admin)]):
+    from app.services.accounts import AccountError
+    from app.services.notification_transport import CHANNELS, NotificationSender
+    if channel not in CHANNELS:
+        raise HTTPException(404, '未知通知渠道')
+    if request.url.scheme != 'https':
+        raise HTTPException(403, '请使用 HTTPS 测试通知')
+    try:
+        request.app.state.accounts.limit_probe(user['id'])
+    except AccountError as exc:
+        raise HTTPException(exc.status, str(exc)) from None
+    try:
+        await run_in_threadpool(NotificationSender(service(request).settings).send, channel,
+                                'ShowAllOpts 通知连接测试成功。')
+    except Exception:
+        raise HTTPException(409, '通知发送失败，请检查凭证、网络或限流后重试') from None
+    return {'message': '测试消息已发送'}

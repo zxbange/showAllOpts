@@ -12,7 +12,7 @@ test('overview directory is independent of database, searchable and categorized'
   })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('全部研究模块')
-  await expect(page.locator('.research-card')).toHaveCount(7)
+  await expect(page.locator('.research-card')).toHaveCount(6)
   await expect(page.getByRole('link', { name: '进入动量观察', exact: true })).toHaveAttribute(
     'href',
     '/industry-momentum',
@@ -40,7 +40,7 @@ test('overview directory is independent of database, searchable and categorized'
   await expect(page.locator('.research-card')).toHaveCount(1)
   await expect(page.locator('.research-card')).toContainText('抱团拥挤度')
   await page.getByRole('button', { name: '清空模块搜索' }).click()
-  await expect(page.locator('.research-card')).toHaveCount(7)
+  await expect(page.locator('.research-card')).toHaveCount(6)
   // Mobile browsers may keep the focused search field at the top after clearing.
   await page.getByRole('heading', { name: /全部研究模块/ }).scrollIntoViewIfNeeded()
   await expect(page.getByRole('heading', { name: /全部研究模块/ })).toBeInViewport()
@@ -95,7 +95,7 @@ test('all module routes remain reachable from navigation', async ({ page }) => {
     )
   }
   await navigation.getByRole('link', { name: '总览', exact: true }).click()
-  await expect(page.locator('.research-card')).toHaveCount(7)
+  await expect(page.locator('.research-card')).toHaveCount(6)
 })
 
 for (const [group, first, second, label] of [
@@ -105,7 +105,9 @@ for (const [group, first, second, label] of [
   ['微盘观察', 'microcap-temperature', 'microcap-breadth', '微盘新高新低'],
   ['业绩选股', 'dividend-selection', 'cash-cow', '奶牛股'],
 ]) {
-  test(`group tabs preserve direct links, active navigation and mobile layout: ${first} to ${second}`, async ({ page }) => {
+  test(`group tabs preserve direct links, active navigation and mobile layout: ${first} to ${second}`, async ({
+    page,
+  }) => {
     await page.route('**/api/v1/**', (route) =>
       route.fulfill({ status: 503, json: { detail: '测试无数据' } }),
     )
@@ -190,7 +192,6 @@ test('navigation prioritizes market views and removes workspace label', async ({
       '大宗商品',
       '个股机构持仓',
       '业绩选股',
-      '博主动态监控',
       '个人持仓',
       '系统配置',
     ])
@@ -316,7 +317,6 @@ test('page-local module bookmarks stay below titles and preserve ordinary contro
     '/cash-cow',
     '/institution-ownership',
     '/commodities?instrument=cci',
-    '/social-monitor',
   ]) {
     await page.goto(path)
     const nav = page.locator('main .module-card-switch').first()
@@ -338,11 +338,4 @@ test('page-local module bookmarks stay below titles and preserve ordinary contro
       fullPage: true,
     })
   }
-  const tabs = page.getByRole('tablist', { name: '博主监控分区' })
-  await tabs.getByRole('tab').first().focus()
-  await page.keyboard.press('End')
-  await expect(tabs.getByRole('tab').last()).toHaveAttribute('aria-selected', 'true')
-  await expect(tabs.getByRole('tab').last()).toBeFocused()
-  await page.keyboard.press('Home')
-  await expect(tabs.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
 })

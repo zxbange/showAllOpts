@@ -13,8 +13,6 @@ const names: Record<string, string> = {
   cash_cow: '奶牛股',
   earnings_selection: '业绩选股（高股息 / 奶牛股）',
   holdings: '个人持仓',
-  social: '微博 / 雪球动态',
-  social_cubes: '雪球组合',
 }
 
 export function SettingsSwitch({
@@ -95,8 +93,7 @@ export function SystemTaskConfiguration({
       </div>
       <p className="system-settings-muted system-task-help">
         自动运行控制定时执行，Telegram
-        和飞书通知开关独立控制自动及手动采集结果推送；开关即时保存，时间等输入修改后需保存。除微博 /
-        雪球动态外，自动任务在周末和节假日暂停；未核验年份也暂停自动运行，手动仍可运行。
+        和飞书通知开关独立控制自动及手动采集结果推送；开关即时保存，时间等输入修改后需保存。自动任务在周末和节假日暂停；未核验年份也暂停自动运行，手动仍可运行。
       </p>
       <div className="system-task-table" role="table" aria-label="自动任务配置">
         <div className="system-task-columns" role="row">
@@ -132,11 +129,9 @@ export function SystemTaskConfiguration({
               <span className="system-frequency-badge">
                 {t.frequency === 'month_end'
                   ? '每月最后一天'
-                  : key === 'social'
-                    ? '每天轮询'
-                    : t.interval_seconds !== undefined || key === 'social_cubes'
-                      ? '交易日轮询'
-                      : '交易日'}
+                  : t.interval_seconds !== undefined
+                    ? '交易日轮询'
+                    : '交易日'}
               </span>
               {t.interval_seconds !== undefined && (
                 <label className="system-frequency-input">
@@ -151,34 +146,6 @@ export function SystemTaskConfiguration({
                   />
                   <span>秒</span>
                 </label>
-              )}
-              {t.min_interval_minutes !== undefined && (
-                <div className="system-frequency-input">
-                  <input
-                    aria-label="最短周期（分钟）"
-                    type="number"
-                    required
-                    min="1"
-                    max="1440"
-                    value={t.min_interval_minutes}
-                    onChange={(e) =>
-                      onChange(key, { min_interval_minutes: Number(e.target.value) })
-                    }
-                  />
-                  <span>–</span>
-                  <input
-                    aria-label="最长周期（分钟）"
-                    type="number"
-                    required
-                    min="1"
-                    max="1440"
-                    value={t.max_interval_minutes}
-                    onChange={(e) =>
-                      onChange(key, { max_interval_minutes: Number(e.target.value) })
-                    }
-                  />
-                  <span>分钟</span>
-                </div>
               )}
             </div>
             <div className="system-task-times" role="cell" data-label="运行时间">
@@ -231,10 +198,6 @@ export function SystemTaskConfiguration({
                     />
                   </div>
                 </div>
-              ) : key === 'social' || key === 'social_cubes' ? (
-                <a className="system-not-applicable" href="#settings-notifications">
-                  单独配置
-                </a>
               ) : (
                 <span className="system-not-applicable">不适用</span>
               )}

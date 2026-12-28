@@ -44,7 +44,6 @@ def test_scheduled_missing_target_is_not_success_and_next_day_backfills(tmp_path
         log_dir=tmp_path,
         margin_worker_enabled=False,
         cache_enabled=False,
-        social_worker_enabled=False,
     )
     monitor = MarginGuarantee(
         settings,

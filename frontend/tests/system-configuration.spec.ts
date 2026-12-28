@@ -25,6 +25,7 @@ const initial = () => ({
     asharehub: { token_set: true },
     tushare: { token_set: true },
     telegram: { token_set: true, chat_id_set: true },
+    feishu: { webhook_set: false, secret_set: false },
   },
   database: {
     host: 'db.example',
@@ -44,13 +45,6 @@ const initial = () => ({
       end: '15:10',
       interval_seconds: 15,
       table: 'positions',
-    },
-    social: {
-      enabled: false,
-      start: '07:00',
-      end: '24:00',
-      min_interval_minutes: 10,
-      max_interval_minutes: 16,
     },
     earnings_selection: {
       enabled: true,
@@ -133,6 +127,7 @@ test('admin saves shared database, integrations and times without secret echo', 
     asharehub: { token: null },
     tushare: { token: null },
     telegram: { token: null, chat_id: null },
+    feishu: { webhook: null, secret: null },
   })
   expect(saves[1].schedules.market.times).toEqual(['00:05'])
   await page.getByLabel('AShareHub Token', { exact: true }).fill('test-asharehub-token')
@@ -143,6 +138,10 @@ test('admin saves shared database, integrations and times without secret echo', 
   )
   await page.getByLabel('Telegram 机器人密钥', { exact: true }).fill('test-telegram-token')
   await page.getByLabel('Telegram 接收会话编号', { exact: true }).fill('test-chat-id')
+  await page
+    .getByLabel('飞书 Webhook', { exact: true })
+    .fill('https://open.feishu.cn/open-apis/bot/v2/hook/synthetic-test-hook')
+  await page.getByLabel('飞书签名密钥', { exact: true }).fill('test-feishu-secret')
   await page.getByLabel('主机', { exact: true }).fill('new.example')
   await page.getByLabel('密码', { exact: true }).fill('not-persisted-in-browser')
   await page.getByRole('button', { name: '保存系统配置' }).click()
@@ -151,6 +150,10 @@ test('admin saves shared database, integrations and times without secret echo', 
     asharehub: { token: 'test-asharehub-token' },
     tushare: { token: 'test-tushare-token' },
     telegram: { token: 'test-telegram-token', chat_id: 'test-chat-id' },
+    feishu: {
+      webhook: 'https://open.feishu.cn/open-apis/bot/v2/hook/synthetic-test-hook',
+      secret: 'test-feishu-secret',
+    },
   })
   await expect(page.getByLabel('AShareHub Token', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('密码', { exact: true })).toHaveValue('')
@@ -215,13 +218,13 @@ test('reload discards drafts and invalid time cannot submit', async ({ page }) =
     return r.fulfill({ json: initial() })
   })
   await page.goto('/system-configuration')
-  const social = page.locator('.system-task').filter({ hasText: '微博 / 雪球动态' })
-  await social.getByLabel('最短周期（分钟）').fill('12')
+  const holdings = page.locator('.system-task').filter({ hasText: '个人持仓' })
+  await holdings.getByLabel('间隔（秒）').fill('12')
   await page.getByLabel('密码', { exact: true }).fill('discard-me')
   await page.getByRole('button', { name: '重新读取配置' }).click()
   await expect(page.getByLabel('密码', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('Tushare Token', { exact: true })).toHaveValue('')
-  await expect(social.getByLabel('最短周期（分钟）')).toHaveValue('10')
+  await expect(holdings.getByLabel('间隔（秒）')).toHaveValue('15')
   const etf = page.locator('.system-task').filter({ hasText: '国家队动态' })
   await expect(etf.getByLabel('每日时间')).toHaveCount(1)
   await etf.getByLabel('每日时间').fill('')
@@ -325,4 +328,35 @@ test('failed switch save keeps the last persisted value and all draft inputs', a
   await expect(market.getByLabel('每日时间')).toHaveValue('22:00')
   await expect(page.getByLabel('主机', { exact: true })).toHaveValue('draft.example')
   await expect(page.getByLabel('密码', { exact: true })).toHaveValue('draft-password')
+})
+
+test('retired monitor is absent and shared notification test remains available', async ({
+  page,
+}) => {
+  let sent = 0
+  await page.route('**/api/v1/system-configuration/notification-test/feishu', (r) => {
+    sent++
+    return r.fulfill({ json: { message: '测试消息已发送' } })
+  })
+  await page.route('**/api/v1/system-configuration', (r) =>
+    r.fulfill({
+      json: {
+        ...initial(),
+        integrations: {
+          ...initial().integrations,
+          feishu: { webhook_set: true, secret_set: true },
+        },
+      },
+    }),
+  )
+  await page.goto('/system-configuration')
+  await expect(page.getByText('微博 / 雪球动态', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '博主动态监控' })).toHaveCount(0)
+  await expect(page.getByLabel('飞书 Webhook', { exact: true })).toHaveAttribute(
+    'placeholder',
+    '********',
+  )
+  await page.getByRole('button', { name: '发送飞书测试消息' }).click()
+  await expect(page.getByText('测试消息已发送', { exact: true })).toBeVisible()
+  expect(sent).toBe(1)
 })

@@ -1,4 +1,3 @@
-import { dataUpdateInstant } from '../lib/dataUpdatedAt'
 import { apiFetch } from './http'
 import type { CollectionOutcome } from './collectionOutcomes'
 
@@ -37,35 +36,4 @@ export async function getCollectionHistory(
   return { items: value.items.slice(0, 5) }
 }
 
-/** The feed has two sources, but its footer still shows five records in total. */
-export async function getPageCollectionHistory(
-  moduleKey: string,
-  signal?: AbortSignal,
-): Promise<CollectionHistoryResponse> {
-  if (moduleKey !== 'social-feed') return getCollectionHistory(moduleKey, signal)
-  const sources = [
-    ['social-weibo', '微博'],
-    ['social-xueqiu', '雪球'],
-  ]
-  // Do not report one available source as the complete cross-platform history.
-  const results = await Promise.all(
-    sources.map(async ([key, name]) => {
-      const result = await getCollectionHistory(key, signal)
-      return result.items.map((item) => ({
-        ...item,
-        source_name: name,
-        run_key: `${key}:${item.run_key}`,
-      }))
-    }),
-  )
-  return {
-    items: results
-      .flat()
-      .sort(
-        (a, b) =>
-          (dataUpdateInstant(b.finished_at) ?? -Infinity) -
-          (dataUpdateInstant(a.finished_at) ?? -Infinity),
-      )
-      .slice(0, 5),
-  }
-}
+export const getPageCollectionHistory = getCollectionHistory

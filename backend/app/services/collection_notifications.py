@@ -193,8 +193,8 @@ def emit_collection_result(settings, task_id, *, scheduled, run_key, outcome,
         return False
 
 
-def _deliver_one(settings, db, monitor, channel, table, row):
-    from app.services.social_notifications import NotificationDeferred, NotificationError
+def _deliver_one(settings, db, sender, channel, table, row):
+    from app.services.notification_transport import NotificationDeferred, NotificationError
     key = (row['task'], row['run'])
 
     def opted_in():
@@ -218,40 +218,13 @@ def _deliver_one(settings, db, monitor, channel, table, row):
         skip()
         return
     try:
-        # Credentials are shared; category-specific switches are not. Feishu
-        # reuses the social sender's lock, signature and provider backoff.
-        if channel == 'feishu':
-            with monitor.db() as social_db:
-                config = monitor.config(social_db)
-            if not config.get('feishu_webhook') or not config.get('feishu_secret'):
-                LOG.warning('Collection notification destination missing task=%s channel=%s', row['task'], channel)
-                defer(300)
-                return
-            wait = config.get('notification_retry_at', {}).get('feishu', 0) - time.time()
-            if wait > 0:
-                defer(wait)
-                return
-            monitor.send_channel('feishu', row['message'], require_enabled=False,
-                                 require_channel_enabled=False, lock_timeout=1, guard=lambda _db, _config: opted_in())
-        else:
-            with portalocker.Lock(str(monitor.root / 'notification-send.lock'), timeout=1):
-                if not opted_in():
-                    skip()
-                    return
-                with monitor.db() as social_db:
-                    config = monitor.config(social_db)
-                if not config.get('token') or not config.get('chat_id'):
-                    LOG.warning('Collection notification destination missing task=%s channel=%s', row['task'], channel)
-                    defer(300)
-                    return
-                monitor.send_part(monitor.decode(config['token']), monitor.decode(config['chat_id']), row['message'])
-    except (NotificationDeferred, portalocker.exceptions.LockException):
-        # Disable/pause or lock contention before actual send is not a failed
-        # network attempt; re-evaluate independently on the next pass.
+        sender.send(channel, row['message'], guard=opted_in)
+    except (NotificationDeferred, portalocker.exceptions.LockException) as exc:
+        # No actual network attempt: disabled, rate limited, or destination missing.
         if not opted_in():
             skip()
         else:
-            defer(30)
+            defer(getattr(exc, 'delay', 30))
     except Exception as exc:
         attempts = row['attempts'] + 1
         retry_after = exc.retry_after if isinstance(exc, NotificationError) else 0
@@ -269,7 +242,7 @@ def _deliver_one(settings, db, monitor, channel, table, row):
 
 def deliver_pending(settings):
     """Bound each channel independently; a backlog cannot exclude the other."""
-    from app.services.social import SocialMonitor
+    from app.services.notification_transport import NotificationSender
     root = settings.log_path / 'collection-notifications'
     root.mkdir(parents=True, exist_ok=True)
     try:
@@ -281,13 +254,13 @@ def deliver_pending(settings):
                     (time.time(),)).fetchall()) for channel, table in _OUTBOXES.items()]
                 if not any(rows for _, _, rows in batches):
                     return
-                monitor = SocialMonitor(settings)
+                sender = NotificationSender(settings)
                 # Interleave channels; one slow destination must not defer an
                 # entire other channel batch behind its own per-message timeouts.
                 for index in range(8):
                     for channel, table, rows in batches:
                         if index < len(rows):
-                            _deliver_one(settings, db, monitor, channel, table, rows[index])
+                            _deliver_one(settings, db, sender, channel, table, rows[index])
             finally:
                 db.close()
     except portalocker.exceptions.LockException:

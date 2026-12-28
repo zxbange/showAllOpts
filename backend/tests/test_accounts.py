@@ -13,7 +13,7 @@ from account_helpers import PASSWORD, sign_in
 @pytest.fixture
 def site(engine, tmp_path):
     settings = Settings(_env_file=None, log_dir=tmp_path, cache_enabled=False,
-                        social_worker_enabled=False, margin_worker_enabled=False)
+                        margin_worker_enabled=False)
     app = create_app(settings, engine)
     accounts = app.state.accounts
     admin = accounts.create('admin', PASSWORD, bootstrap=True)
@@ -23,8 +23,7 @@ def site(engine, tmp_path):
 
 
 @pytest.mark.parametrize('path', ['/api/v1/modules', '/api/v1/cache/status',
-    '/api/v1/social-monitor/status', '/api/v1/valuation-ruler/history', '/api/v1/valuation-ruler/status',
-    '/api/v1/social-monitor/browser/weibo/status'])
+    '/api/v1/valuation-ruler/history', '/api/v1/valuation-ruler/status', '/api/v1/personal-holdings/status'])
 def test_anonymous_and_old_keys_cannot_access_any_data(site, path):
     _, client, _, _ = site
     assert client.get(path).status_code == 401
@@ -56,13 +55,13 @@ def test_hashes_salts_sessions_and_restart(site):
 def test_viewer_reads_but_cannot_operate_or_see_admin_secrets(site):
     _, client, _, _ = site
     sign_in(client, 'reader')
-    assert client.get('/api/v1/social-monitor/status').status_code == 200
+    assert client.get('/api/v1/modules').status_code == 200
     assert client.get('/api/v1/valuation-ruler/history').status_code == 200
     assert client.get('/api/v1/valuation-ruler/status').status_code == 200
     for path in ['/api/auth/users', '/api/v1/personal-holdings/status',
-                 '/api/v1/social-monitor/browser/weibo/status']:
+                 '/api/v1/system-configuration']:
         assert client.get(path).status_code == 403
-    for path in ['/api/auth/users', '/api/v1/cache/refresh', '/api/v1/social-monitor/config',
+    for path in ['/api/auth/users', '/api/v1/cache/refresh', '/api/v1/system-configuration/notification-test/telegram',
                  '/api/v1/personal-holdings/sync', '/api/v1/valuation-ruler/refresh',
                  '/api/v1/valuation-ruler/cancel']:
         assert client.post(path, json={}).status_code == 403
@@ -94,7 +93,7 @@ def test_login_csrf_and_mutation_csrf_origin(site):
         assert client.post('/api/auth/logout', headers=headers).status_code == 403
         assert client.post('/api/v1/cache/refresh', json={}, headers=headers).status_code == 403
         assert client.post('/api/v1/valuation-ruler/sync-joinquant', headers=headers).status_code == 404
-        assert client.post('/api/v1/social-monitor/config', json={'enabled': False}, headers=headers).status_code == 403
+        assert client.post('/api/v1/system-configuration/notification-test/telegram', json={'enabled': False}, headers=headers).status_code == 403
         for path in ('refresh', 'cancel'):
             assert client.post('/api/v1/valuation-ruler/'+path, headers=headers).status_code == 403
     assert client.post('/api/auth/logout').status_code == 200
@@ -179,3 +178,18 @@ def test_private_collection_metadata_follows_role(site):
     sign_in(client)
     assert 'personal-holdings' in client.get(base).json()['items']
     assert client.get(history).status_code == 200
+
+def test_retired_monitor_and_independent_notification_test(site, monkeypatch):
+    from app.services.notification_transport import NotificationSender
+    _, client, _, _ = site
+    sign_in(client)
+    assert client.get('/api/v1/social-monitor/status').status_code == 404
+    assert client.get('/api/v1/social-monitor/browser/weibo/status').status_code == 404
+    assert client.post('/api/v1/social-monitor/config', json={}).status_code == 404
+    assert not hasattr(client.app.state, 'social')
+    assert not hasattr(client.app.state, 'social_browser')
+    sent = []
+    monkeypatch.setattr(NotificationSender, 'send', lambda self, channel, message: sent.append((channel, message)))
+    assert client.post('/api/v1/system-configuration/notification-test/telegram', json={}).status_code == 200
+    assert client.post('/api/v1/system-configuration/notification-test/feishu', json={}).status_code == 200
+    assert [channel for channel, _ in sent] == ['telegram', 'feishu']
